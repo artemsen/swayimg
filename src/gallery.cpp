@@ -489,7 +489,7 @@ void Gallery::clear_invisible()
         const size_t visible_first = scheme.front().img->index;
         const size_t visible_last = scheme.back().img->index;
         const size_t store_min =
-            visible_first > cache_size / 2 ? visible_first - cache_size / 2 : 1;
+            visible_first > cache_size / 2 ? visible_first - cache_size / 2 : 0;
         const size_t store_max = visible_last + cache_size - cache_size / 2;
 
         std::erase_if(thumbs,
