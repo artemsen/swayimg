@@ -35,6 +35,10 @@ if version == '0.0.0'
     endif
 endif
 
+# compilers
+cc = meson.get_compiler('c')
+cpp = meson.get_compiler('cpp')
+
 # mandatory dependencies
 xkb = dependency('xkbcommon')
 fontconfig = dependency('fontconfig')
@@ -141,7 +145,6 @@ else
 endif
 
 # hack to build "pkgconfigless" gif in FreeBSD
-cc = meson.get_compiler('c')
 gif_opt = get_option('gif')
 if gif_opt.disabled()
     gif = cc.find_library('gif', required: gif_opt)
@@ -446,6 +449,7 @@ executable(
 # unit tests
 if get_option('tests').enabled()
     gtest = dependency('gtest', main: true, disabler: true, required: true)
+    test_args = cpp.get_supported_arguments('-Wno-character-conversion')
     test_exe = executable(
         'swayimg_test',
         sources + [
@@ -465,7 +469,7 @@ if get_option('tests').enabled()
         ],
         include_directories: ['src', 'src/external'],
         dependencies: dependencies + gtest,
-        cpp_args: '-DTEST_DATA_DIR="' + meson.current_source_dir() + '/test/data"',
+        cpp_args: test_args + ['-DTEST_DATA_DIR="' + meson.current_source_dir() + '/test/data"'],
     )
     test('Unit tests', test_exe)
 endif
