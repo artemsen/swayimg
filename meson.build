@@ -105,9 +105,9 @@ jxl = dependency('libjxl', required: get_option('jxl'))
 jxl_threads = dependency('libjxl_threads', required: get_option('jxl'))
 zip = dependency('minizip-ng', required: get_option('krita'))
 if get_option('krita').enabled() or get_option('png').enabled()
-  png = dependency('libpng', required: true)
+    png = dependency('libpng', required: true)
 else
-  png = dependency('libpng', required: get_option('png'))
+    png = dependency('libpng', required: get_option('png'))
 endif
 rsvg = dependency('librsvg-2.0', version: '>=2.46', required: get_option('svg'))
 tiff = dependency('libtiff-4', required: get_option('tiff'))
@@ -132,10 +132,26 @@ else
     webp = dependency('', required: false)
 endif
 # Video storyboard
-avformat = dependency('libavformat', version: '>=60.16.100', required: get_option('video'))
-avcodec = dependency('libavcodec', version: '>=60.31.102', required: get_option('video'))
-avutil = dependency('libavutil', version: '>=58.29.100', required: get_option('video'))
-swscale = dependency('libswscale', version: '>=7.5.100', required: get_option('video'))
+avformat = dependency(
+    'libavformat',
+    version: '>=60.16.100',
+    required: get_option('video'),
+)
+avcodec = dependency(
+    'libavcodec',
+    version: '>=60.31.102',
+    required: get_option('video'),
+)
+avutil = dependency(
+    'libavutil',
+    version: '>=58.29.100',
+    required: get_option('video'),
+)
+swscale = dependency(
+    'libswscale',
+    version: '>=7.5.100',
+    required: get_option('video'),
+)
 if avformat.found() and avcodec.found() and avutil.found() and swscale.found()
     video = declare_dependency(
         dependencies: [avformat, avcodec, avutil, swscale],
@@ -469,7 +485,9 @@ if get_option('tests').enabled()
         ],
         include_directories: ['src', 'src/external'],
         dependencies: dependencies + gtest,
-        cpp_args: test_args + ['-DTEST_DATA_DIR="' + meson.current_source_dir() + '/test/data"'],
+        cpp_args: test_args + [
+            '-DTEST_DATA_DIR="' + meson.current_source_dir() + '/test/data"',
+        ],
     )
     test('Unit tests', test_exe)
 endif
