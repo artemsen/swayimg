@@ -551,14 +551,56 @@ public:
 
     /**
      * Set rules to create overlay window.
-     * @param wnd geometry of app's window
+     * Umbriel window rules can't match by PID, so the app id gets a PID
+     * suffix and a rule for it is appended to the runtime window rules.
+     * @param wnd geometry of app's window, if not valid - use parent window
      * @param app_id application id (window class)
      */
-    static void set_overlay(const Rectangle&, std::string&) { }
+    static void set_overlay(const Rectangle& wnd, std::string& app_id)
+    {
+        app_id += '_';
+        app_id += std::to_string(getpid());
+
+        // current rules: from the config file or a previous runtime override
+        const json current =
+            request({ { "cmd", "config-get" }, { "args", { rule_key } } });
+        if (!current.is_object() || !current.contains("value") ||
+            !current["value"].is_array()) {
+            return;
+        }
+
+        json rules = current["value"];
+
+        // rule for this instance
+        json rule = {
+            { "match", { { "app_id", app_id_regex(app_id) } } },
+            { "default_floating", true },
+        };
+        if (wnd.position_valid()) {
+            rule["default_position"] = {
+                { "x", wnd.x },
+                { "y", wnd.y },
+                { "anchor", "top_left" },
+            };
+        }
+        if (wnd.size_valid()) {
+            rule["default_floating_size_px"] = {
+                { "width", wnd.width },
+                { "height", wnd.height },
+            };
+        }
+        rules.push_back(rule);
+
+        std::ignore = request(
+            { { "cmd", "config-set" }, { "args", { rule_key, to_toml(rules) } } });
+    }
 
 private:
     /** Umbriel IPC env variable name. */
     static constexpr const char* ipc_env_path = "UMBRIEL_SOCKET";
+
+    /** Config key of window rules. */
+    static constexpr const char* rule_key = "window_rule";
 
     /**
      * Umbriel IPC message exchange: one JSON line per connection.
@@ -599,6 +641,65 @@ private:
             Log::error("Umbriel IPC {}: invalid response", req.dump());
         }
         return {};
+    }
+
+    /**
+     * Make regular expression matching exactly the specified app id.
+     * @param app_id application id
+     * @return regular expression
+     */
+    static std::string app_id_regex(const std::string& app_id)
+    {
+        std::string re = "^";
+        for (const char ch : app_id) {
+            if (strchr(".^$|()[]{}*+?\\", ch)) {
+                re += '\\';
+            }
+            re += ch;
+        }
+        re += '$';
+        return re;
+    }
+
+    /**
+     * Convert JSON value to TOML inline representation.
+     * @param value JSON value
+     * @return TOML string
+     */
+    static std::string to_toml(const json& value)
+    {
+        std::string toml;
+        if (value.is_object()) {
+            toml = "{ ";
+            for (const auto& [key, val] : value.items()) {
+                if (val.is_null()) {
+                    continue;
+                }
+                if (toml.length() > 2) {
+                    toml += ", ";
+                }
+                toml += json(key).dump(); // quoted key
+                toml += " = ";
+                toml += to_toml(val);
+            }
+            toml += " }";
+        } else if (value.is_array()) {
+            toml = "[";
+            for (const auto& it : value) {
+                if (it.is_null()) {
+                    continue;
+                }
+                if (toml.length() > 1) {
+                    toml += ", ";
+                }
+                toml += to_toml(it);
+            }
+            toml += "]";
+        } else {
+            // JSON strings, numbers and booleans are valid TOML values
+            toml = value.dump();
+        }
+        return toml;
     }
 
     /**
