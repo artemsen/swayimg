@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Integration with Wayland compositors (Sway and Hyprland only).
+// Integration with Wayland compositors (Sway, Hyprland and Umbriel only).
 // Copyright (C) 2025 Artem Senichev <artemsen@gmail.com>
 
 #include "compositor.hpp"
@@ -512,6 +512,36 @@ private:
     }
 };
 
+/* Umbriel compositor. */
+class UmbrielIpc {
+public:
+    /**
+     * Check if Umbriel IPC available.
+     * @return true if IPC available
+     */
+    static bool available()
+    {
+        const char* sock_path = getenv(ipc_env_path);
+        return sock_path && *sock_path && UnixSocket().connect(sock_path);
+    }
+
+    /**
+     * Get currently focused window position and size.
+     * @return currently focused window geometry
+     */
+    static Rectangle get_focus() { return {}; }
+
+    /**
+     * Set rules to create overlay window.
+     * @param wnd geometry of app's window
+     * @param app_id application id (window class)
+     */
+    static void set_overlay(const Rectangle&, std::string&) { }
+
+private:
+    /** Umbriel IPC env variable name. */
+    static constexpr const char* ipc_env_path = "UMBRIEL_SOCKET";
+};
 } // anonymous namespace
 
 Compositor::Compositor()
@@ -520,6 +550,8 @@ Compositor::Compositor()
         type = Sway;
     } else if (HyprlandIpc::available()) {
         type = Hyprland;
+    } else if (UmbrielIpc::available()) {
+        type = Umbriel;
     }
 }
 
@@ -530,6 +562,8 @@ Rectangle Compositor::get_focus() const
             return SwayIpc::get_focus();
         case Hyprland:
             return HyprlandIpc::get_focus();
+        case Umbriel:
+            return UmbrielIpc::get_focus();
         default:
             break;
     }
@@ -544,6 +578,9 @@ void Compositor::set_overlay(const Rectangle& wnd, std::string& app_id) const
             break;
         case Hyprland:
             HyprlandIpc::set_overlay(wnd, app_id);
+            break;
+        case Umbriel:
+            UmbrielIpc::set_overlay(wnd, app_id);
             break;
         default:
             break;
