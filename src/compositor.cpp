@@ -527,9 +527,27 @@ public:
 
     /**
      * Get currently focused window position and size.
+     * Position is relative to the usable area of the window's output, the
+     * same coordinate space used by "default_position" of window rules.
      * @return currently focused window geometry
      */
-    static Rectangle get_focus() { return {}; }
+    static Rectangle get_focus()
+    {
+        const json focus = request({ { "cmd", "focused-window" } });
+        Rectangle wnd = get_rect(focus);
+        if (!wnd) {
+            return {};
+        }
+
+        if (focus.contains("output") && focus["output"].is_string()) {
+            const Point origin =
+                get_output_origin(focus["output"].get<std::string>());
+            wnd.x -= origin.x;
+            wnd.y -= origin.y;
+        }
+
+        return wnd;
+    }
 
     /**
      * Set rules to create overlay window.
@@ -541,6 +559,104 @@ public:
 private:
     /** Umbriel IPC env variable name. */
     static constexpr const char* ipc_env_path = "UMBRIEL_SOCKET";
+
+    /**
+     * Umbriel IPC message exchange: one JSON line per connection.
+     * @param req request object
+     * @return payload of the response ("ok" field), null on errors
+     */
+    static json request(const json& req)
+    {
+        UnixSocket ipc;
+        if (!ipc.connect(getenv(ipc_env_path))) {
+            return {};
+        }
+
+        const std::string msg = req.dump() + '\n';
+        if (!ipc.write(msg.c_str(), msg.length())) {
+            return {};
+        }
+
+        // compositor closes the connection after the response
+        std::string response;
+        while (true) {
+            char buf[1024];
+            const size_t sz = ipc.read(buf, sizeof(buf));
+            if (sz == 0) {
+                break;
+            }
+            response.append(buf, sz);
+        }
+
+        const json rsp = json::parse(response, nullptr, false);
+        if (rsp.is_object() && rsp.contains("ok")) {
+            return rsp["ok"];
+        }
+        if (rsp.is_object() && rsp.contains("err") && rsp["err"].is_string()) {
+            Log::error("Umbriel IPC {}: {}", req.dump(),
+                       rsp["err"].get<std::string>());
+        } else {
+            Log::error("Umbriel IPC {}: invalid response", req.dump());
+        }
+        return {};
+    }
+
+    /**
+     * Get origin of the output's usable area (global layout coordinates).
+     * @param name output name
+     * @return origin of the usable area
+     */
+    static Point get_output_origin(const std::string& name)
+    {
+        const json outputs = request({ { "cmd", "outputs" } });
+        if (!outputs.is_array()) {
+            return {};
+        }
+        for (const auto& it : outputs) {
+            if (!it.contains("name") || it["name"] != name) {
+                continue;
+            }
+            for (const char* area : { "usable_area", "position" }) {
+                if (!it.contains(area)) {
+                    continue;
+                }
+                const json& pos = it[area];
+                if (pos.contains("x") && pos.contains("y") &&
+                    pos["x"].is_number() && pos["y"].is_number()) {
+                    return { .x = pos["x"].get<ssize_t>(),
+                             .y = pos["y"].get<ssize_t>() };
+                }
+            }
+        }
+        return {};
+    }
+
+    /**
+     * Get window geometry from json node.
+     * @param node JSON node
+     * @return rectangle geometry
+     */
+    [[nodiscard]] static Rectangle get_rect(const json& node)
+    {
+        Rectangle rect;
+
+        if (node.is_object() && node.contains("x") && node.contains("y") &&
+            node.contains("w") && node.contains("h")) {
+            const json& x = node["x"];
+            const json& y = node["y"];
+            const json& width = node["w"];
+            const json& height = node["h"];
+            if (x.is_number() && y.is_number() && width.is_number() &&
+                height.is_number()) {
+                rect.x = x.get<ssize_t>();
+                rect.y = y.get<ssize_t>();
+                rect.width = width.get<size_t>();
+                rect.height = height.get<size_t>();
+            }
+        }
+
+        return rect;
+    }
 };
 } // anonymous namespace
 
