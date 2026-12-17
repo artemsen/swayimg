@@ -7,6 +7,7 @@
 #include <gif_lib.h>
 
 #include <cstring>
+#include <optional>
 #include <utility>
 
 namespace {
@@ -20,42 +21,31 @@ public:
 
     [[nodiscard]] ImagePtr decode(const Data& data) const override
     {
-        if (!check_signature(data, { 'G', 'I', 'F' })) {
-            return nullptr;
-        }
-
-        // open decoder
-        int err;
-        BufferReader buf_reader(data);
-        Gif gif(DGifOpen(&buf_reader, &BufferReader::read, &err));
+        std::optional<Gif> gif = open_gif(data);
         if (!gif) {
             return nullptr;
         }
-        if (DGifSlurp(gif) != GIF_OK) {
-            return nullptr;
+        ImagePtr image = decode_frames(*gif, (*gif)->ImageCount);
+        if (image) {
+            image->format = "GIF";
+            if ((*gif)->ImageCount > 1) {
+                image->format += " animation";
+            }
         }
-        if (gif->ImageCount <= 0 || gif->SWidth <= 0 || gif->SHeight <= 0) {
-            return nullptr; // no frames or empty canvas
-        }
-
-        // allocate image and frames
-        ImagePtr image = std::make_shared<Image>();
-        image->frames.resize(gif->ImageCount);
-        for (auto& it : image->frames) {
-            it.pm.create(Pixmap::ARGB, gif->SWidth, gif->SHeight);
-        }
-
-        // decode frames
-        for (size_t i = 0; i < image->frames.size(); ++i) {
-            decode_frame(gif, image->frames, i);
-        }
-
-        image->format = "GIF";
-        if (gif->ImageCount > 1) {
-            image->format += " animation";
-        }
-
         return image;
+    }
+
+    [[nodiscard]] Pixmap preview(const Data& data, const size_t sz,
+                                 const bool fill) const override
+    {
+        std::optional<Gif> gif = open_gif(data);
+        if (gif) {
+            const ImagePtr image = decode_frames(*gif, 1);
+            if (image) {
+                return make_thumb(image->frames[0].pm, sz, fill);
+            }
+        }
+        return {};
     }
 
 private:
@@ -87,9 +77,30 @@ private:
     /** GIF decoder wrapper. */
     class Gif {
     public:
-        Gif(GifFileType* ptr)
+        explicit Gif(GifFileType* ptr)
             : gif(ptr)
         {
+        }
+
+        Gif(const Gif&) = delete;
+        Gif& operator=(const Gif&) = delete;
+
+        Gif(Gif&& other) noexcept
+            : gif(other.gif)
+        {
+            other.gif = nullptr;
+        }
+
+        Gif& operator=(Gif&& other) noexcept
+        {
+            if (this != &other) {
+                if (gif) {
+                    DGifCloseFile(gif, nullptr);
+                }
+                gif = other.gif;
+                other.gif = nullptr;
+            }
+            return *this;
         }
 
         ~Gif()
@@ -102,8 +113,37 @@ private:
         operator GifFileType*() const { return gif; }
         GifFileType* operator->() const { return gif; }
 
+    private:
         GifFileType* gif;
     };
+
+    /**
+     * Open GIF decoder and validate image data.
+     * @param data source data to decode
+     * @return GIF decoder handle or nullopt on errors
+     */
+    [[nodiscard]] std::optional<Gif> open_gif(const Data& data) const
+    {
+        if (!check_signature(data, { 'G', 'I', 'F' })) {
+            return std::nullopt;
+        }
+
+        // open decoder
+        int err;
+        BufferReader buf_reader(data);
+        Gif gif(DGifOpen(&buf_reader, &BufferReader::read, &err));
+        if (!gif) {
+            return std::nullopt;
+        }
+        if (DGifSlurp(gif) != GIF_OK) {
+            return std::nullopt;
+        }
+        if (gif->ImageCount <= 0 || gif->SWidth <= 0 || gif->SHeight <= 0) {
+            return std::nullopt; // no frames or empty canvas
+        }
+
+        return gif;
+    }
 
     /**
      * Decode single GIF frame.
@@ -180,6 +220,29 @@ private:
         } else {
             frame.duration = 100;
         }
+    }
+
+    /**
+     * Allocate and decode GIF frames.
+     * @param gif GIF decoder
+     * @param count number of frames to decode (1 for previews)
+     * @return image instance or nullptr on errors
+     */
+    [[nodiscard]] static ImagePtr decode_frames(Gif& gif, const size_t count)
+    {
+        // allocate image and frames
+        ImagePtr image = std::make_shared<Image>();
+        image->frames.resize(count);
+        for (auto& it : image->frames) {
+            it.pm.create(Pixmap::ARGB, gif->SWidth, gif->SHeight);
+        }
+
+        // decode frames
+        for (size_t i = 0; i < count; ++i) {
+            decode_frame(gif, image->frames, i);
+        }
+
+        return image;
     }
 };
 
