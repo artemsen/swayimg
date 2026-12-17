@@ -86,12 +86,16 @@
 ---| "keep" # Adjust thumbnail size to the aspect ratio of the image
 
 ---Mouse buttons.
----@alias mbutton_t
----| "MouseLeft"    # Left mouse button
----| "MouseRight"   # Right mouse button
----| "MouseMiddle"  # Middle mouse button
----| "MouseSide"    # Side mouse button
----| "MouseExtra"   # Extra mouse button
+---The following buttons are supported:
+---* `MouseLeft`: Left mouse button
+---* `MouseRight`: Right mouse button
+---* `MouseMiddle`: Middle mouse button
+---* `MouseSide`: Side mouse button
+---* `MouseExtra`: Extra mouse button
+---A button can be prefixed with any combination of the modifiers
+---`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+---`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
+---@alias mbutton_t string
 
 --------------------------------------------------------------------------------
 

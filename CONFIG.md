@@ -251,11 +251,16 @@ Since 5.5.
 Write-only field which can be set at startup.
 
 `mbutton_t` - Mouse buttons:
-* `"MouseLeft"`: Left mouse button
-* `"MouseRight"`: Right mouse button
-* `"MouseMiddle"`: Middle mouse button
-* `"MouseSide"`: Side mouse button
-* `"MouseExtra"`: Extra mouse button
+
+The following buttons are supported:
+* `MouseLeft`: Left mouse button
+* `MouseRight`: Right mouse button
+* `MouseMiddle`: Middle mouse button
+* `MouseSide`: Side mouse button
+* `MouseExtra`: Extra mouse button
+A button can be prefixed with any combination of the modifiers
+`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
 
 ### swayimg.overlay
 
@@ -839,11 +844,16 @@ Since 5.5.
 Write-only field.
 
 `mbutton_t` - Mouse buttons:
-* `"MouseLeft"`: Left mouse button
-* `"MouseRight"`: Right mouse button
-* `"MouseMiddle"`: Middle mouse button
-* `"MouseSide"`: Side mouse button
-* `"MouseExtra"`: Extra mouse button
+
+The following buttons are supported:
+* `MouseLeft`: Left mouse button
+* `MouseRight`: Right mouse button
+* `MouseMiddle`: Middle mouse button
+* `MouseSide`: Side mouse button
+* `MouseExtra`: Extra mouse button
+A button can be prefixed with any combination of the modifiers
+`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
 
 ### swayimg.viewer.focus_radius
 
@@ -1345,11 +1355,16 @@ Since 5.0.
 @_param_ `button` - Button description, for example `Ctrl-Alt-MouseRight`
 
 `mbutton_t` - Mouse buttons:
-* `"MouseLeft"`: Left mouse button
-* `"MouseRight"`: Right mouse button
-* `"MouseMiddle"`: Middle mouse button
-* `"MouseSide"`: Side mouse button
-* `"MouseExtra"`: Extra mouse button
+
+The following buttons are supported:
+* `MouseLeft`: Left mouse button
+* `MouseRight`: Right mouse button
+* `MouseMiddle`: Middle mouse button
+* `MouseSide`: Side mouse button
+* `MouseExtra`: Extra mouse button
+A button can be prefixed with any combination of the modifiers
+`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
 
 @_param_ `fn` - Button press handler
 
@@ -1502,11 +1517,16 @@ Since 5.5.
 Write-only field.
 
 `mbutton_t` - Mouse buttons:
-* `"MouseLeft"`: Left mouse button
-* `"MouseRight"`: Right mouse button
-* `"MouseMiddle"`: Middle mouse button
-* `"MouseSide"`: Side mouse button
-* `"MouseExtra"`: Extra mouse button
+
+The following buttons are supported:
+* `MouseLeft`: Left mouse button
+* `MouseRight`: Right mouse button
+* `MouseMiddle`: Middle mouse button
+* `MouseSide`: Side mouse button
+* `MouseExtra`: Extra mouse button
+A button can be prefixed with any combination of the modifiers
+`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
 
 ### swayimg.slideshow.focus_radius
 
@@ -2008,11 +2028,16 @@ Since 5.0.
 @_param_ `button` - Button description, for example `Ctrl-Alt-MouseRight`
 
 `mbutton_t` - Mouse buttons:
-* `"MouseLeft"`: Left mouse button
-* `"MouseRight"`: Right mouse button
-* `"MouseMiddle"`: Middle mouse button
-* `"MouseSide"`: Side mouse button
-* `"MouseExtra"`: Extra mouse button
+
+The following buttons are supported:
+* `MouseLeft`: Left mouse button
+* `MouseRight`: Right mouse button
+* `MouseMiddle`: Middle mouse button
+* `MouseSide`: Side mouse button
+* `MouseExtra`: Extra mouse button
+A button can be prefixed with any combination of the modifiers
+`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
 
 @_param_ `fn` - Button press handler
 
@@ -2488,11 +2513,16 @@ Since 5.0.
 @_param_ `button` - Button description, for example `Ctrl-Alt-MouseRight`
 
 `mbutton_t` - Mouse buttons:
-* `"MouseLeft"`: Left mouse button
-* `"MouseRight"`: Right mouse button
-* `"MouseMiddle"`: Middle mouse button
-* `"MouseSide"`: Side mouse button
-* `"MouseExtra"`: Extra mouse button
+
+The following buttons are supported:
+* `MouseLeft`: Left mouse button
+* `MouseRight`: Right mouse button
+* `MouseMiddle`: Middle mouse button
+* `MouseSide`: Side mouse button
+* `MouseExtra`: Extra mouse button
+A button can be prefixed with any combination of the modifiers
+`Ctrl`, `Alt` and `Shift`, separated by `-` or `+`, for example
+`MouseLeft`, `Ctrl-MouseLeft`, `Ctrl-Alt-MouseLeft` or `Alt-Ctrl-MouseLeft`.
 
 @_param_ `fn` - Button press handler
 
