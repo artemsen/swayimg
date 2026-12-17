@@ -205,10 +205,11 @@ void LuaRootApi::bind()
     // register timer for deferred procedure call
     Application::self().add_fdpoll(defer_timer, [this] {
         assert(defer_fn);
-        defer_timer.reset(0, 0);
-        lua.call(*defer_fn);
-        lua.remove_ref(defer_fn);
+        const luabridge::LuaRef* fn = defer_fn;
         defer_fn = nullptr;
+        defer_timer.reset(0, 0);
+        lua.call(*fn);
+        lua.remove_ref(fn);
     });
 
     add_property("appid", &LuaRootApi::get_appid, &LuaRootApi::set_appid);
