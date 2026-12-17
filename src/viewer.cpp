@@ -444,6 +444,7 @@ void Viewer::activate(const ImageEntryPtr& entry, const Size& wnd)
 void Viewer::deactivate()
 {
     preloader_stop();
+    enable_animation(false);
 
     // restore cursor and content type
     Ui* ui = Application::get_ui();
