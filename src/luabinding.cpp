@@ -1307,7 +1307,7 @@ void LuaGalleryApi::set_window_color(const luacolor_t value)
 
 void LuaGalleryApi::set_border_color(const luacolor_t value)
 {
-    static_cast<Gallery*>(mode)->set_background_color(value);
+    static_cast<Gallery*>(mode)->set_border_color(value);
 }
 
 void LuaGalleryApi::set_selected_color(const luacolor_t value)
@@ -1317,7 +1317,7 @@ void LuaGalleryApi::set_selected_color(const luacolor_t value)
 
 void LuaGalleryApi::set_unselected_color(const luacolor_t value)
 {
-    static_cast<Gallery*>(mode)->set_border_color(value);
+    static_cast<Gallery*>(mode)->set_background_color(value);
 }
 
 void LuaGalleryApi::set_hover(const bool value)
