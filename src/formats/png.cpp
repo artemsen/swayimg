@@ -37,102 +37,17 @@ public:
 
     [[nodiscard]] ImagePtr decode(const Data& data) const override
     {
-        if (png_sig_cmp(data.data, 0, data.size) != 0) {
-            return nullptr;
-        }
+        return decode_image(data, 0);
+    }
 
-        // create decoder
-        PngObject png(true);
-        if (!png.png || !png.info) {
-            return nullptr;
+    [[nodiscard]] Pixmap preview(const Data& data, const size_t sz,
+                                 const bool fill) const override
+    {
+        const ImagePtr image = decode_image(data, 1);
+        if (image) {
+            return make_thumb(image->frames[0].pm, sz, fill);
         }
-
-        ImagePtr image = std::make_shared<Image>();
-
-        // setup error handling
-        if (setjmp(png_jmpbuf(png))) {
-            return nullptr;
-        }
-
-        // register reader and get general image info
-        BufferReader buf_reader(data);
-        png_set_read_fn(png, &buf_reader, &BufferReader::read);
-        png_read_info(png, png);
-
-        // setup decoder
-        const png_byte color_type = png_get_color_type(png, png);
-        const png_byte bit_depth = png_get_bit_depth(png, png);
-        if (png_get_interlace_type(png, png) != PNG_INTERLACE_NONE) {
-            png_set_interlace_handling(png);
-        }
-        if (color_type == PNG_COLOR_TYPE_PALETTE) {
-            png_set_palette_to_rgb(png);
-        }
-        if (color_type == PNG_COLOR_TYPE_GRAY ||
-            color_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
-            png_set_gray_to_rgb(png);
-            if (bit_depth < 8) {
-                png_set_expand_gray_1_2_4_to_8(png);
-            }
-        }
-        if (png_get_valid(png, png, PNG_INFO_tRNS)) {
-            png_set_tRNS_to_alpha(png);
-        }
-        if (bit_depth == 16) {
-            png_set_strip_16(png);
-        }
-        png_set_filler(png, 0xff, PNG_FILLER_AFTER);
-        png_set_packing(png);
-        png_set_packswap(png);
-        png_set_bgr(png);
-        png_set_expand(png);
-
-        png_read_update_info(png, png);
-
-        // decode image
-#ifdef PNG_APNG_SUPPORTED
-        if (png_get_valid(png, png, PNG_INFO_acTL) &&
-            png_get_num_frames(png, png) > 1) {
-            decode_multiple(png, image->frames);
-        } else {
-            decode_single(png, image->frames);
-        }
-#else
-        decode_single(png, image->frames);
-#endif // PNG_APNG_SUPPORTED
-
-        // read text info
-        png_text* txt;
-        int total;
-        if (png_get_text(png, png, &txt, &total)) {
-            for (int i = 0; i < total; ++i) {
-                image->meta.insert(std::make_pair(txt[i].key, txt[i].text));
-            }
-        }
-
-        image->format = "PNG ";
-        switch (color_type) {
-            case PNG_COLOR_TYPE_GRAY:
-                image->format += "Grayscale ";
-                break;
-            case PNG_COLOR_TYPE_PALETTE:
-                image->format += "Palette ";
-                break;
-            case PNG_COLOR_TYPE_RGB:
-                image->format += "RGB ";
-                break;
-            case PNG_COLOR_TYPE_RGB_ALPHA:
-                image->format += "RGBA ";
-                break;
-            case PNG_COLOR_TYPE_GRAY_ALPHA:
-                image->format += "Grayscale+Alpha ";
-                break;
-            default:
-                break;
-        }
-        image->format += std::format("{}bit", bit_depth);
-
-        return image;
+        return {};
     }
 
     std::vector<uint8_t>
@@ -189,6 +104,115 @@ public:
     }
 
 private:
+    /**
+     * Decode PNG image.
+     * @param data source data to decode
+     * @param max_frames number of frames to decode, 0 for all frames
+     * @return image instance or nullptr on errors
+     */
+    [[nodiscard]] static ImagePtr decode_image(const Data& data,
+                                               const size_t max_frames)
+    {
+        if (png_sig_cmp(data.data, 0, data.size) != 0) {
+            return nullptr;
+        }
+
+        // create decoder
+        PngObject png(true);
+        if (!png.png || !png.info) {
+            return nullptr;
+        }
+
+        ImagePtr image = std::make_shared<Image>();
+
+        // setup error handling
+        if (setjmp(png_jmpbuf(png))) {
+            return nullptr;
+        }
+
+        // register reader and get general image info
+        BufferReader buf_reader(data);
+        png_set_read_fn(png, &buf_reader, &BufferReader::read);
+        png_read_info(png, png);
+
+        // setup decoder
+        const png_byte color_type = png_get_color_type(png, png);
+        const png_byte bit_depth = png_get_bit_depth(png, png);
+        if (png_get_interlace_type(png, png) != PNG_INTERLACE_NONE) {
+            png_set_interlace_handling(png);
+        }
+        if (color_type == PNG_COLOR_TYPE_PALETTE) {
+            png_set_palette_to_rgb(png);
+        }
+        if (color_type == PNG_COLOR_TYPE_GRAY ||
+            color_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
+            png_set_gray_to_rgb(png);
+            if (bit_depth < 8) {
+                png_set_expand_gray_1_2_4_to_8(png);
+            }
+        }
+        if (png_get_valid(png, png, PNG_INFO_tRNS)) {
+            png_set_tRNS_to_alpha(png);
+        }
+        if (bit_depth == 16) {
+            png_set_strip_16(png);
+        }
+        png_set_filler(png, 0xff, PNG_FILLER_AFTER);
+        png_set_packing(png);
+        png_set_packswap(png);
+        png_set_bgr(png);
+        png_set_expand(png);
+
+        png_read_update_info(png, png);
+
+        // decode image: for previews (max_frames == 1) decode only the first
+        // frame, otherwise decode every frame of an animation
+#ifdef PNG_APNG_SUPPORTED
+        if (max_frames != 1 && png_get_valid(png, png, PNG_INFO_acTL) &&
+            png_get_num_frames(png, png) > 1) {
+            decode_multiple(png, image->frames);
+        } else {
+            decode_single(png, image->frames);
+        }
+#else
+        (void)max_frames;
+        decode_single(png, image->frames);
+#endif // PNG_APNG_SUPPORTED
+
+        // read text info
+        png_text* txt;
+        int total;
+        if (png_get_text(png, png, &txt, &total)) {
+            for (int i = 0; i < total; ++i) {
+                image->meta.insert(std::make_pair(txt[i].key, txt[i].text));
+            }
+        }
+
+        image->format = "PNG ";
+        switch (color_type) {
+            case PNG_COLOR_TYPE_GRAY:
+                image->format += "Grayscale ";
+                break;
+            case PNG_COLOR_TYPE_PALETTE:
+                image->format += "Palette ";
+                break;
+            case PNG_COLOR_TYPE_RGB:
+                image->format += "RGB ";
+                break;
+            case PNG_COLOR_TYPE_RGB_ALPHA:
+                image->format += "RGBA ";
+                break;
+            case PNG_COLOR_TYPE_GRAY_ALPHA:
+                image->format += "Grayscale+Alpha ";
+                break;
+            default:
+                break;
+        }
+        image->format += std::format("{}bit", bit_depth);
+
+        return image;
+    }
+
     /** Memory buffer reader. */
     struct BufferReader {
         BufferReader(const Data& raw_data)
