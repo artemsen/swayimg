@@ -21,6 +21,32 @@ public:
 
     [[nodiscard]] ImagePtr decode(const Data& data) const override
     {
+        return decode_image(data, 0);
+    }
+
+    [[nodiscard]] Pixmap preview(const Data& data, const size_t sz,
+                                 const bool fill) const override
+    {
+        const ImagePtr image = decode_image(data, 1);
+        if (image) {
+            return make_thumb(image->frames[0].pm, sz, fill);
+        }
+        return {};
+    }
+
+    // ignore, done by decoder
+    void fix_orientation(ImagePtr&, const int) const override {}
+
+private:
+    /**
+     * Decode JPEG XL image.
+     * @param data source data to decode
+     * @param max_frames number of frames to decode, 0 for all frames
+     * @return image instance or nullptr on errors
+     */
+    [[nodiscard]] static ImagePtr decode_image(const Data& data,
+                                               const size_t max_frames)
+    {
         // check signature
         switch (JxlSignatureCheck(data.data, data.size)) {
             case JXL_SIG_NOT_ENOUGH_BYTES:
@@ -63,8 +89,8 @@ public:
         // docode image
         ImagePtr image = std::make_shared<Image>();
         while (true) {
-            const DecodeStatus status =
-                decode_step(jxl_dec, jxl_inf, jxl_fmt, jxl_prl, *image);
+            const DecodeStatus status = decode_step(
+                jxl_dec, jxl_inf, jxl_fmt, jxl_prl, *image, max_frames);
             if (status == DecodeStatus::Error) {
                 return nullptr;
             }
@@ -79,11 +105,6 @@ public:
                             jxl_inf.alpha_bits);
         return image;
     }
-
-    // ignore, done by decoder
-    void fix_orientation(ImagePtr&, const int) const override {}
-
-private:
     /** Decoder status. */
     enum class DecodeStatus : uint8_t {
         InProgress,
@@ -98,12 +119,14 @@ private:
      * @param jxl_fmt JXL pixel format
      * @param jxl_prl JXL multithreaded runner
      * @param image target image instance
+     * @param max_frames number of frames to decode, 0 for all frames
      * @return decode status
      */
     static DecodeStatus
     decode_step(const JxlDecoderPtr& jxl_dec, JxlBasicInfo& jxl_inf,
                 const JxlPixelFormat& jxl_fmt,
-                const JxlResizableParallelRunnerPtr& jxl_prl, Image& image)
+                const JxlResizableParallelRunnerPtr& jxl_prl, Image& image,
+                const size_t max_frames)
     {
         const JxlDecoderStatus status = JxlDecoderProcessInput(jxl_dec.get());
         if (status == JXL_DEC_SUCCESS) {
@@ -157,6 +180,10 @@ private:
         }
         if (status == JXL_DEC_FULL_IMAGE) {
             image.frames[image.frames.size() - 1].pm.abgr_to_argb();
+            // stop after the requested number of frames (1 for previews)
+            if (max_frames > 0 && image.frames.size() >= max_frames) {
+                return DecodeStatus::Compelete;
+            }
             return DecodeStatus::InProgress;
         }
 
