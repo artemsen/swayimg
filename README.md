@@ -6,26 +6,26 @@ Swayimg is a fully customizable image viewer with [Lua scripting](CONFIG.md) sup
   - JPEG (via [libjpeg](https://libjpeg.sourceforge.net)),
   - JPEG XL (via [libjxl](https://github.com/libjxl/libjxl));
   - JPEG 2000 (via [OpenJPEG](https://www.openjpeg.org));
-  - PNG (via [libpng](https://www.libpng.org));
-  - GIF (via [giflib](https://giflib.sourceforge.net));
-  - SVG (via [librsvg](https://gitlab.gnome.org/GNOME/librsvg));
+  - PNG: Portable Network Graphics (via [libpng](https://www.libpng.org));
+  - GIF: Graphics Interchange Format (via [giflib](https://giflib.sourceforge.net));
+  - SVG: Scalable Vector Graphics (via [librsvg](https://gitlab.gnome.org/GNOME/librsvg));
   - WebP (via [libwebp](https://chromium.googlesource.com/webm/libwebp));
-  - HEIF/HEIC (via [libheif](https://github.com/strukturag/libheif));
-  - AV1F/AVIFS (via [libavif](https://github.com/AOMediaCodec/libavif));
-  - TIFF (via [libtiff](https://libtiff.gitlab.io/libtiff));
-  - Sixel (via [libsixel](https://github.com/saitoha/libsixel));
+  - HEIF/HEIC: High Efficiency Image File Format (via [libheif](https://github.com/strukturag/libheif));
+  - AV1F: AV1 Image File Format (via [libavif](https://github.com/AOMediaCodec/libavif));
+  - TIFF: Tagged Image File Format (via [libtiff](https://libtiff.gitlab.io/libtiff));
+  - Sixel: Six pixels bitmap (via [libsixel](https://github.com/saitoha/libsixel));
   - Raw: CRW/CR2, NEF, RAF, etc (via [libraw](https://www.libraw.org));
-  - EXR (via [OpenEXR](https://openexr.com));
-  - Krita (via [minizip-ng](https://github.com/zlib-ng/minizip-ng) and [libpng](https://www.libpng.org));
-  - BMP (built-in);
-  - ICO (built-in);
-  - PNM (built-in);
-  - PSD (built-in);
-  - TGA (built-in);
-  - XBM (built-in);
-  - XPM (built-in);
-  - QOI (built-in);
-  - DICOM (built-in);
+  - EXR: HDRI images (via [OpenEXR](https://openexr.com));
+  - KRA: Krita Document (via [minizip-ng](https://github.com/zlib-ng/minizip-ng) and [libpng](https://www.libpng.org));
+  - BMP: Windows Bitmap (built-in);
+  - ICO: Microsoft Windows icon (built-in);
+  - PNM: Portable Any Map (built-in);
+  - PSD: Adobe Photoshop Document (built-in);
+  - TGA: Truevision TGA (built-in);
+  - XBM: X BitMap (built-in);
+  - XPM: X PixMap (built-in);
+  - QOI: Quite OK Image Format (built-in);
+  - DICOM: Digital Imaging and Communications in Medicine (built-in);
   - Farbfeld (built-in).
 - Support for non-image previews:
   - Font: TTF/OTF/WOFF (via [FreeType](https://freetype.org));
