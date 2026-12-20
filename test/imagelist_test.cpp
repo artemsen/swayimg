@@ -153,7 +153,11 @@ TEST(ImageListTest, AddDirWithBrokenEntries)
 
     ImageList il;
     il.adjacent = false;
+    // symlink loops are reported as broken directory entries; suppress the
+    // expected "skipped" warnings they produce
+    testing::internal::CaptureStderr();
     il.add({ dir });
+    testing::internal::GetCapturedStderr();
     EXPECT_EQ(il.size(), num_files);
 
     // the same for a path that was reported by file system monitor
@@ -181,6 +185,9 @@ TEST(ImageListTest, AddVanishingFile)
     bool thrown = false;
     const auto end =
         std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+    // the file vanishes during scanning, so each attempt prints an expected
+    // "not found"/"skipped" warning; suppress them
+    testing::internal::CaptureStderr();
     while (!thrown && std::chrono::steady_clock::now() < end) {
         ImageList il;
         il.adjacent = false;
@@ -190,6 +197,7 @@ TEST(ImageListTest, AddVanishingFile)
             thrown = true;
         }
     }
+    testing::internal::GetCapturedStderr();
 
     stop = true;
     churn.join();
