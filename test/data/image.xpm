@@ -1,0 +1,12 @@
+/* XPM */
+static char *full[] = {
+"5 2 6 1",
+"r c #FF0000",
+"g c #00FF00",
+"b c #0000FF",
+"w c white",
+"s c gray50",
+". c None",
+"rgbws",
+"bwg.r"
+};

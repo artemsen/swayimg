@@ -366,6 +366,7 @@ sources = [
     'src/formats/tga.cpp',
     'src/formats/ttf.cpp',
     'src/formats/xbm.cpp',
+    'src/formats/xpm.cpp',
     wl_protocols,
 ]
 
