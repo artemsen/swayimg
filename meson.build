@@ -103,7 +103,6 @@ jpeg = dependency('libjpeg', required: get_option('jpeg'))
 jp2 = dependency('libopenjp2', required: get_option('jp2'))
 jxl = dependency('libjxl', required: get_option('jxl'))
 jxl_threads = dependency('libjxl_threads', required: get_option('jxl'))
-zip = dependency('minizip-ng', required: get_option('krita'))
 if get_option('krita').enabled() or get_option('png').enabled()
     png = dependency('libpng', required: true)
 else
@@ -113,7 +112,17 @@ rsvg = dependency('librsvg-2.0', version: '>=2.46', required: get_option('svg'))
 tiff = dependency('libtiff-4', required: get_option('tiff'))
 sixel = dependency('libsixel', required: get_option('sixel'))
 raw = dependency('libraw', required: get_option('raw'))
+# PSD format
+zlib = dependency('zlib', required: get_option('psd'))
+if zlib.found()
+    psd = declare_dependency(
+        dependencies: [zlib],
+    )
+else
+    psd = dependency('', required: false)
+endif
 # Krita format
+zip = dependency('minizip-ng', required: get_option('krita'))
 if zip.found() and png.found()
     krita = declare_dependency(
         dependencies: [zip, png],
@@ -205,6 +214,7 @@ conf.set('HAVE_LIBRAW', raw.found())
 conf.set('HAVE_LIBWEBP', webp.found())
 conf.set('HAVE_KRITA', krita.found())
 conf.set('HAVE_VIDEO', video.found())
+conf.set('HAVE_PSD', psd.found())
 conf.set_quoted('APP_VERSION', version)
 configure_file(output: 'buildconf.hpp', configuration: conf)
 
@@ -406,6 +416,9 @@ endif
 if png.found()
     sources += 'src/formats/png.cpp'
 endif
+if psd.found()
+    sources += 'src/formats/psd.cpp'
+endif
 if rsvg.found()
     sources += 'src/formats/svg.cpp'
 endif
@@ -448,6 +461,7 @@ dependencies = [
     jxl_threads,
     krita,
     png,
+    psd,
     raw,
     rsvg,
     sixel,

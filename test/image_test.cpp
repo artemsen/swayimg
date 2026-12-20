@@ -57,6 +57,9 @@ TEST_IMAGE_LOAD(jxl);
 #ifdef HAVE_LIBPNG
 TEST_IMAGE_LOAD(png);
 #endif
+#ifdef HAVE_PSD
+TEST_IMAGE_LOAD(psd);
+#endif
 #ifdef HAVE_LIBTIFF
 TEST_IMAGE_LOAD(tiff);
 #endif

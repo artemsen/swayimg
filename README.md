@@ -20,6 +20,7 @@ Swayimg is a fully customizable image viewer with [Lua scripting](CONFIG.md) sup
   - BMP (built-in);
   - ICO (built-in);
   - PNM (built-in);
+  - PSD (built-in);
   - TGA (built-in);
   - XBM (built-in);
   - XPM (built-in);

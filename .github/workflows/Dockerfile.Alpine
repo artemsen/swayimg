@@ -24,4 +24,5 @@ RUN apk add \
     openexr-dev \
     openjpeg-dev \
     wayland-dev \
-    wayland-protocols
+    wayland-protocols \
+    zlib-dev

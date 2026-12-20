@@ -78,6 +78,12 @@ option(
     description: 'Enable raw format support',
 )
 option(
+    'psd',
+    type: 'feature',
+    value: 'auto',
+    description: 'Enable Photoshop PSD/PSB format support',
+)
+option(
     'webp',
     type: 'feature',
     value: 'auto',
