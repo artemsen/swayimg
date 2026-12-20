@@ -686,10 +686,6 @@ public:
             return; // reuse existing buffer
         }
 
-        if (!ui->wnd_buffer.realloc(ui->wl.shm, window.width, window.height)) {
-            return;
-        }
-
         if (ui->wl.viewport) {
             wp_viewport_set_destination(ui->wl.viewport, ui->width, ui->height);
         }
@@ -803,6 +799,13 @@ bool WaylandBuffer::realloc(struct wl_shm* shm, size_t width, size_t height)
     assert(width != pm.width() || height != pm.height());
 
     const std::scoped_lock lock(mutex);
+    return alloc_locked(shm, width, height);
+}
+
+bool WaylandBuffer::alloc_locked(struct wl_shm* shm, size_t width,
+                                 size_t height)
+{
+    assert(width != pm.width() || height != pm.height());
 
     destroy();
 
@@ -851,16 +854,22 @@ bool WaylandBuffer::realloc(struct wl_shm* shm, size_t width, size_t height)
     return true;
 }
 
-Pixmap* WaylandBuffer::lock()
+Pixmap* WaylandBuffer::lock(struct wl_shm* shm, size_t width, size_t height)
 {
     if (!drawn) {
         drawn.wait(false); // wait until frame is finished rendering
     }
 
     mutex.lock();
-    if (!buffer) {
+    if (width == 0 || height == 0) {
         mutex.unlock();
-        return nullptr; // not yet created
+        return nullptr; // no window size yet
+    }
+
+    if ((!buffer || pm.width() != width || pm.height() != height) &&
+        !alloc_locked(shm, width, height)) {
+        mutex.unlock();
+        return nullptr;
     }
 
     drawn = false;
@@ -877,6 +886,16 @@ void WaylandBuffer::draw_complete()
 {
     drawn = true;
     drawn.notify_one();
+}
+
+void WaylandBuffer::flush(struct wl_surface* surface)
+{
+    const std::scoped_lock lock(mutex);
+    if (buffer) {
+        wl_surface_attach(surface, buffer, 0, 0);
+        wl_surface_damage_buffer(surface, 0, 0, pm.width(), pm.height());
+        wl_surface_commit(surface);
+    }
 }
 
 void WaylandBuffer::destroy()
@@ -1040,10 +1059,7 @@ void UiWayland::run()
             // buffer flush
             if (fds[2].revents & POLLIN) {
                 flush_event.reset();
-                wl_surface_attach(wl.surface, wnd_buffer.get(), 0, 0);
-                wl_surface_damage_buffer(wl.surface, 0, 0, wnd_buffer.width(),
-                                         wnd_buffer.height());
-                wl_surface_commit(wl.surface);
+                wnd_buffer.flush(wl.surface);
             }
 
             // read and handle key repeat events from timer
@@ -1172,7 +1188,8 @@ Point UiWayland::get_mouse()
 
 Pixmap* UiWayland::lock_surface()
 {
-    return wnd_buffer.lock();
+    const Size window = get_window_size();
+    return wnd_buffer.lock(wl.shm, window.width, window.height);
 }
 
 void UiWayland::commit_surface()

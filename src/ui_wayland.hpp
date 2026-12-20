@@ -103,9 +103,11 @@ struct WaylandBuffer {
 
     /**
      * Lock and get pixmap of the buffer.
+     * @param shm wayland shared memory handle
+     * @param width,height required window size in pixels
      * @return pixmap or nullptr if not yet initialized
      */
-    Pixmap* lock();
+    Pixmap* lock(struct wl_shm* shm, size_t width, size_t height);
 
     /**
      * Unlock and wait rendering to finish.
@@ -130,16 +132,28 @@ struct WaylandBuffer {
     [[nodiscard]] size_t height() const { return pm.height(); }
 
     /**
-     * Get wayland buffer object.
-     * @return wayland buffer
+     * Attach the current buffer to the surface and commit it.
+     * Runs on the UI thread; the buffer mutex is held for the whole operation
+     * so that the render thread cannot destroy the buffer (lazy resize) while
+     * we are attaching it.
+     * @param surface target wayland surface
      */
-    wl_buffer* get() { return buffer; }
+    void flush(struct wl_surface* surface);
 
 private:
     /**
      * Destroy buffers.
      */
     void destroy();
+
+    /**
+     * (Re)allocate the buffer to the given size.
+     * The caller must hold the buffer mutex.
+     * @param shm wayland shared memory handle
+     * @param width,height buffer size in pixels
+     * @return true if buffer was allocated
+     */
+    bool alloc_locked(struct wl_shm* shm, size_t width, size_t height);
 
 private:
     std::atomic<bool> drawn = true; ///< Frame draw complete flag
