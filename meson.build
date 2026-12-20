@@ -360,6 +360,7 @@ sources = [
     'src/formats/bmp.cpp',
     'src/formats/dicom.cpp',
     'src/formats/farbfeld.cpp',
+    'src/formats/ico.cpp',
     'src/formats/pnm.cpp',
     'src/formats/qoi.cpp',
     'src/formats/tga.cpp',

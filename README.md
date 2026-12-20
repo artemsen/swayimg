@@ -18,6 +18,7 @@ Swayimg is a fully customizable image viewer with [Lua scripting](CONFIG.md) sup
   - EXR (via [OpenEXR](https://openexr.com));
   - Krita (via [minizip-ng](https://github.com/zlib-ng/minizip-ng) and [libpng](https://www.libpng.org));
   - BMP (built-in);
+  - ICO (built-in);
   - PNM (built-in);
   - TGA (built-in);
   - XBM (built-in);

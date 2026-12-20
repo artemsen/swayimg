@@ -27,6 +27,7 @@ ImagePtr load_image(const char* path)
 TEST_IMAGE_LOAD(bmp);
 TEST_IMAGE_LOAD(dcm);
 TEST_IMAGE_LOAD(ff);
+TEST_IMAGE_LOAD(ico);
 TEST_IMAGE_LOAD(pnm);
 TEST_IMAGE_LOAD(qoi);
 TEST_IMAGE_LOAD(tga);
