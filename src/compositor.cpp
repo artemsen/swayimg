@@ -533,7 +533,9 @@ public:
      */
     static Rectangle get_focus()
     {
-        const json focus = request({ { "cmd", "focused-window" } });
+        const json focus = request({
+            { "cmd", "focused-window" },
+        });
         Rectangle wnd = get_rect(focus);
         if (!wnd) {
             return {};
@@ -562,8 +564,10 @@ public:
         app_id += std::to_string(getpid());
 
         // current rules: from the config file or a previous runtime override
-        const json current =
-            request({ { "cmd", "config-get" }, { "args", { rule_key } } });
+        const json current = request({
+            { "cmd",  "config-get" },
+            { "args", { rule_key } },
+        });
         if (!current.is_object() || !current.contains("value") ||
             !current["value"].is_array()) {
             return;
@@ -573,26 +577,28 @@ public:
 
         // rule for this instance
         json rule = {
-            { "match", { { "app_id", app_id_regex(app_id) } } },
-            { "default_floating", true },
+            { "match",            { { "app_id", app_id_regex(app_id) } } },
+            { "default_floating", true                                   },
         };
         if (wnd.position_valid()) {
             rule["default_position"] = {
-                { "x", wnd.x },
-                { "y", wnd.y },
+                { "x",      wnd.x      },
+                { "y",      wnd.y      },
                 { "anchor", "top_left" },
             };
         }
         if (wnd.size_valid()) {
             rule["default_floating_size_px"] = {
-                { "width", wnd.width },
+                { "width",  wnd.width  },
                 { "height", wnd.height },
             };
         }
         rules.push_back(rule);
 
-        std::ignore = request(
-            { { "cmd", "config-set" }, { "args", { rule_key, to_toml(rules) } } });
+        std::ignore = request({
+            { "cmd",  "config-set"                 },
+            { "args", { rule_key, to_toml(rules) } },
+        });
     }
 
 private:
@@ -694,7 +700,7 @@ private:
                 }
                 toml += to_toml(it);
             }
-            toml += "]";
+            toml += ']';
         } else {
             // JSON strings, numbers and booleans are valid TOML values
             toml = value.dump();
@@ -709,7 +715,9 @@ private:
      */
     static Point get_output_origin(const std::string& name)
     {
-        const json outputs = request({ { "cmd", "outputs" } });
+        const json outputs = request({
+            { "cmd", "outputs" },
+        });
         if (!outputs.is_array()) {
             return {};
         }
@@ -724,8 +732,10 @@ private:
                 const json& pos = it[area];
                 if (pos.contains("x") && pos.contains("y") &&
                     pos["x"].is_number() && pos["y"].is_number()) {
-                    return { .x = pos["x"].get<ssize_t>(),
-                             .y = pos["y"].get<ssize_t>() };
+                    return {
+                        .x = pos["x"].get<ssize_t>(),
+                        .y = pos["y"].get<ssize_t>(),
+                    };
                 }
             }
         }
