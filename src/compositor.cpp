@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Integration with Wayland compositors (Sway and Hyprland only).
+// Integration with Wayland compositors (Sway, Hyprland and Umbriel only).
 // Copyright (C) 2025 Artem Senichev <artemsen@gmail.com>
 
 #include "compositor.hpp"
@@ -512,6 +512,263 @@ private:
     }
 };
 
+/* Umbriel compositor. */
+class UmbrielIpc {
+public:
+    /**
+     * Check if Umbriel IPC available.
+     * @return true if IPC available
+     */
+    static bool available()
+    {
+        const char* sock_path = getenv(ipc_env_path);
+        return sock_path && *sock_path && UnixSocket().connect(sock_path);
+    }
+
+    /**
+     * Get currently focused window position and size.
+     * Position is relative to the usable area of the window's output, the
+     * same coordinate space used by "default_position" of window rules.
+     * @return currently focused window geometry
+     */
+    static Rectangle get_focus()
+    {
+        const json focus = request({
+            { "cmd", "focused-window" },
+        });
+        Rectangle wnd = get_rect(focus);
+        if (!wnd) {
+            return {};
+        }
+
+        if (focus.contains("output") && focus["output"].is_string()) {
+            const Point origin =
+                get_output_origin(focus["output"].get<std::string>());
+            wnd.x -= origin.x;
+            wnd.y -= origin.y;
+        }
+
+        return wnd;
+    }
+
+    /**
+     * Set rules to create overlay window.
+     * Umbriel window rules can't match by PID, so the app id gets a PID
+     * suffix and a rule for it is appended to the runtime window rules.
+     * @param wnd geometry of app's window, if not valid - use parent window
+     * @param app_id application id (window class)
+     */
+    static void set_overlay(const Rectangle& wnd, std::string& app_id)
+    {
+        app_id += '_';
+        app_id += std::to_string(getpid());
+
+        // current rules: from the config file or a previous runtime override
+        const json current = request({
+            { "cmd",  "config-get" },
+            { "args", { rule_key } },
+        });
+        if (!current.is_object() || !current.contains("value") ||
+            !current["value"].is_array()) {
+            return;
+        }
+
+        json rules = current["value"];
+
+        // rule for this instance
+        json rule = {
+            { "match",            { { "app_id", app_id_regex(app_id) } } },
+            { "default_floating", true                                   },
+        };
+        if (wnd.position_valid()) {
+            rule["default_position"] = {
+                { "x",      wnd.x      },
+                { "y",      wnd.y      },
+                { "anchor", "top_left" },
+            };
+        }
+        if (wnd.size_valid()) {
+            rule["default_floating_size_px"] = {
+                { "width",  wnd.width  },
+                { "height", wnd.height },
+            };
+        }
+        rules.push_back(rule);
+
+        std::ignore = request({
+            { "cmd",  "config-set"                 },
+            { "args", { rule_key, to_toml(rules) } },
+        });
+    }
+
+private:
+    /** Umbriel IPC env variable name. */
+    static constexpr const char* ipc_env_path = "UMBRIEL_SOCKET";
+
+    /** Config key of window rules. */
+    static constexpr const char* rule_key = "window_rule";
+
+    /**
+     * Umbriel IPC message exchange: one JSON line per connection.
+     * @param req request object
+     * @return payload of the response ("ok" field), null on errors
+     */
+    static json request(const json& req)
+    {
+        UnixSocket ipc;
+        if (!ipc.connect(getenv(ipc_env_path))) {
+            return {};
+        }
+
+        const std::string msg = req.dump() + '\n';
+        if (!ipc.write(msg.c_str(), msg.length())) {
+            return {};
+        }
+
+        // compositor closes the connection after the response
+        std::string response;
+        while (true) {
+            char buf[1024];
+            const size_t sz = ipc.read(buf, sizeof(buf));
+            if (sz == 0) {
+                break;
+            }
+            response.append(buf, sz);
+        }
+
+        const json rsp = json::parse(response, nullptr, false);
+        if (rsp.is_object() && rsp.contains("ok")) {
+            return rsp["ok"];
+        }
+        if (rsp.is_object() && rsp.contains("err") && rsp["err"].is_string()) {
+            Log::error("Umbriel IPC {}: {}", req.dump(),
+                       rsp["err"].get<std::string>());
+        } else {
+            Log::error("Umbriel IPC {}: invalid response", req.dump());
+        }
+        return {};
+    }
+
+    /**
+     * Make regular expression matching exactly the specified app id.
+     * @param app_id application id
+     * @return regular expression
+     */
+    static std::string app_id_regex(const std::string& app_id)
+    {
+        std::string re = "^";
+        for (const char ch : app_id) {
+            if (strchr(".^$|()[]{}*+?\\", ch)) {
+                re += '\\';
+            }
+            re += ch;
+        }
+        re += '$';
+        return re;
+    }
+
+    /**
+     * Convert JSON value to TOML inline representation.
+     * @param value JSON value
+     * @return TOML string
+     */
+    static std::string to_toml(const json& value)
+    {
+        std::string toml;
+        if (value.is_object()) {
+            toml = "{ ";
+            for (const auto& [key, val] : value.items()) {
+                if (val.is_null()) {
+                    continue;
+                }
+                if (toml.length() > 2) {
+                    toml += ", ";
+                }
+                toml += json(key).dump(); // quoted key
+                toml += " = ";
+                toml += to_toml(val);
+            }
+            toml += " }";
+        } else if (value.is_array()) {
+            toml = "[";
+            for (const auto& it : value) {
+                if (it.is_null()) {
+                    continue;
+                }
+                if (toml.length() > 1) {
+                    toml += ", ";
+                }
+                toml += to_toml(it);
+            }
+            toml += ']';
+        } else {
+            // JSON strings, numbers and booleans are valid TOML values
+            toml = value.dump();
+        }
+        return toml;
+    }
+
+    /**
+     * Get origin of the output's usable area (global layout coordinates).
+     * @param name output name
+     * @return origin of the usable area
+     */
+    static Point get_output_origin(const std::string& name)
+    {
+        const json outputs = request({
+            { "cmd", "outputs" },
+        });
+        if (!outputs.is_array()) {
+            return {};
+        }
+        for (const auto& it : outputs) {
+            if (!it.contains("name") || it["name"] != name) {
+                continue;
+            }
+            for (const char* area : { "usable_area", "position" }) {
+                if (!it.contains(area)) {
+                    continue;
+                }
+                const json& pos = it[area];
+                if (pos.contains("x") && pos.contains("y") &&
+                    pos["x"].is_number() && pos["y"].is_number()) {
+                    return {
+                        .x = pos["x"].get<ssize_t>(),
+                        .y = pos["y"].get<ssize_t>(),
+                    };
+                }
+            }
+        }
+        return {};
+    }
+
+    /**
+     * Get window geometry from json node.
+     * @param node JSON node
+     * @return rectangle geometry
+     */
+    [[nodiscard]] static Rectangle get_rect(const json& node)
+    {
+        Rectangle rect;
+
+        if (node.is_object() && node.contains("x") && node.contains("y") &&
+            node.contains("w") && node.contains("h")) {
+            const json& x = node["x"];
+            const json& y = node["y"];
+            const json& width = node["w"];
+            const json& height = node["h"];
+            if (x.is_number() && y.is_number() && width.is_number() &&
+                height.is_number()) {
+                rect.x = x.get<ssize_t>();
+                rect.y = y.get<ssize_t>();
+                rect.width = width.get<size_t>();
+                rect.height = height.get<size_t>();
+            }
+        }
+
+        return rect;
+    }
+};
 } // anonymous namespace
 
 Compositor::Compositor()
@@ -520,6 +777,8 @@ Compositor::Compositor()
         type = Sway;
     } else if (HyprlandIpc::available()) {
         type = Hyprland;
+    } else if (UmbrielIpc::available()) {
+        type = Umbriel;
     }
 }
 
@@ -530,6 +789,8 @@ Rectangle Compositor::get_focus() const
             return SwayIpc::get_focus();
         case Hyprland:
             return HyprlandIpc::get_focus();
+        case Umbriel:
+            return UmbrielIpc::get_focus();
         default:
             break;
     }
@@ -544,6 +805,9 @@ void Compositor::set_overlay(const Rectangle& wnd, std::string& app_id) const
             break;
         case Hyprland:
             HyprlandIpc::set_overlay(wnd, app_id);
+            break;
+        case Umbriel:
+            UmbrielIpc::set_overlay(wnd, app_id);
             break;
         default:
             break;

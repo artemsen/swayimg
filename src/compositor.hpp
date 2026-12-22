@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Integration with Wayland compositors (Sway and Hyprland only).
+// Integration with Wayland compositors (Sway, Hyprland and Umbriel only).
 // Copyright (C) 2025 Artem Senichev <artemsen@gmail.com>
 
 #pragma once
@@ -16,6 +16,7 @@ public:
         None,
         Sway,
         Hyprland,
+        Umbriel,
     };
 
     Compositor();
