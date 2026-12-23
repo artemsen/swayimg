@@ -2,23 +2,27 @@ name: DCO check
 
 on:
   pull_request:
-    branches: [ "master" ]
 
 jobs:
-
   check:
-
     runs-on: ubuntu-latest
 
     steps:
 
-    - name: Get PR Commits
-      id: 'get-pr-commits'
-      uses: tim-actions/get-pr-commits@master
+    - name: Check out source code
+      uses: actions/checkout@v7
       with:
-        token: ${{ secrets.GITHUB_TOKEN }}
+        fetch-depth: 0
 
-    - name: Check DCO
-      uses: tim-actions/dco@master
-      with:
-        commits: ${{ steps.get-pr-commits.outputs.commits }}
+    - name: Verify DCO sign-off
+      run: |
+        BASE=${{ github.event.pull_request.base.sha }}
+        HEAD=${{ github.event.pull_request.head.sha }}
+        for HASH in $(git rev-list ${BASE}..${HEAD}); do
+          echo "Checking commit ${HASH}"
+          if ! git show -s --format="%B" "${HASH}" | grep -q "^Signed-off-by: .* <.*@.*>"; then
+            echo "Commit ${HASH} is missing a \"Signed-off-by:\" line." >&2
+            echo "Please use \"git commit --signoff\" or add \"Signed-off-by\" manually."
+            exit 1
+          fi
+        done
