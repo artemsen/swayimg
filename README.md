@@ -1,5 +1,7 @@
 # Swayimg: image viewer for Wayland and DRM
 
+no
+
 Swayimg is a fully customizable image viewer with [Lua scripting](CONFIG.md) support.
 
 - Support for the most popular image formats:

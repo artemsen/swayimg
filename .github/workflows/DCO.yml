@@ -11,10 +11,18 @@ jobs:
 
     - name: Check out source code
       uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
 
     - name: Verify DCO sign-off
       run: |
-        for HASH in $(git rev-list origin/${{ github.base_ref }}..HEAD); do
-          echo "Check hash ${HASH}..."
-          git show -s --format="%B" "${HASH}" | grep -q "Signed-off-by: .* <.*@.*>"
+        BASE=${{ github.event.pull_request.base.sha }}
+        HEAD=${{ github.event.pull_request.head.sha }}
+        for HASH in $(git rev-list ${BASE}..${HEAD}); do
+          echo "Checking commit ${HASH}"
+          if ! git show -s --format="%B" "${HASH}" | grep -q "^Signed-off-by: .* <.*@.*>"; then
+            echo "Commit ${HASH} is missing a \"Signed-off-by:\" line." >&2
+            echo "Please use \"git commit --signoff\" or add \"Signed-off-by\" manually."
+            exit 1
+          fi
         done
