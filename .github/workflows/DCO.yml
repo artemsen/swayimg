@@ -2,23 +2,19 @@ name: DCO check
 
 on:
   pull_request:
-    branches: [ "master" ]
 
 jobs:
-
   check:
-
     runs-on: ubuntu-latest
 
     steps:
 
-    - name: Get PR Commits
-      id: 'get-pr-commits'
-      uses: tim-actions/get-pr-commits@master
-      with:
-        token: ${{ secrets.GITHUB_TOKEN }}
+    - name: Check out source code
+      uses: actions/checkout@v7
 
-    - name: Check DCO
-      uses: tim-actions/dco@master
-      with:
-        commits: ${{ steps.get-pr-commits.outputs.commits }}
+    - name: Verify DCO sign-off
+      run: |
+        for HASH in $(git rev-list origin/${{ github.base_ref }}..HEAD); do
+          echo "Check hash ${HASH}..."
+          git show -s --format="%B" "${HASH}" | grep -q "Signed-off-by: .* <.*@.*>"
+        done
