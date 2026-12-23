@@ -29,6 +29,11 @@ jobs:
         docker exec swayimg
         clang-format --Werror --dry-run src/*.cpp src/*.hpp src/formats/* test/*.cpp
 
+    - name: Check meson code format
+      run: >
+        docker exec swayimg
+        meson format --check-diff meson.build meson.options
+
     - name: Check Lua doc
       run: |
         docker exec swayimg extra/lua2md.py extra/swayimg.lua > /tmp/CONFIG.md

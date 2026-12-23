@@ -194,7 +194,10 @@ inotify = dependency('libinotify', required: false)
 
 # configuration file
 conf = configuration_data()
-conf.set('HAVE_COMPOSITOR', wlcln.found() and get_option('compositor').allowed())
+conf.set(
+    'HAVE_COMPOSITOR',
+    wlcln.found() and get_option('compositor').allowed(),
+)
 conf.set('HAVE_WAYLAND', wlcln.found())
 conf.set('HAVE_DRM', drm.found())
 conf.set('HAVE_INOTIFY', cc.has_header('sys/inotify.h', dependencies: inotify))
