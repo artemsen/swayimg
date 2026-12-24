@@ -4,7 +4,9 @@
 
 #include "../imageformat.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
 #include <format>
 #include <stdexcept>
@@ -64,13 +66,17 @@ public:
             const size_t width = read_num(data, offset);
             const size_t height = read_num(data, offset);
 
-            // bits per channel
-            size_t bpc;
-            if (fmt == Format::BitMap) {
-                bpc = 1;
-            } else {
-                bpc = read_num(data, offset) <= 255 ? 1 : 2;
+            // max value of the channel, bitmap does not have it
+            size_t max_value = argb_t::max;
+            if (fmt != Format::BitMap) {
+                max_value = read_num(data, offset);
+                if (max_value == 0) {
+                    max_value = argb_t::max; // not valid, read as 8 bit
+                }
             }
+
+            // bytes per channel
+            const size_t bpc = max_value <= argb_t::max ? 1 : 2;
 
             // skip space after number
             ++offset;
@@ -94,10 +100,10 @@ public:
                     decode_pbm(px_data, enc, pm);
                     break;
                 case Format::GrayMap:
-                    decode_pgm(px_data, enc, bpc, pm);
+                    decode_pgm(px_data, enc, bpc, max_value, pm);
                     break;
                 case Format::PixMap:
-                    decode_ppm(px_data, enc, bpc, pm);
+                    decode_ppm(px_data, enc, bpc, max_value, pm);
                     break;
             }
 
@@ -215,54 +221,62 @@ private:
     }
 
     /**
-     * Read pixel data from ASCII data buffer.
-     * @param data data buffer
-     * @param bpc bits per channel
-     * @return array with colors
+     * Convert channel value to 8 bits.
+     * @param value channel value from the file
+     * @param max_value max channel value in the file
+     * @return channel value in range [0, 255]
      */
-    static std::vector<argb_t::channel> read_plain(const Data& data,
-                                                   const size_t bpc)
+    static argb_t::channel to_8bit(const size_t value, const size_t max_value)
     {
-        std::vector<argb_t::channel> colors;
+        const size_t valid = std::min(value, max_value);
+        if (max_value == argb_t::max) {
+            return valid; // already 8 bit
+        }
+        return (valid * argb_t::max + max_value / 2) / max_value;
+    }
+
+    /**
+     * Read channel values from ASCII data buffer.
+     * @param data data buffer
+     * @return array with channel values as they are in the file
+     */
+    static std::vector<uint16_t> read_plain(const Data& data)
+    {
+        std::vector<uint16_t> values;
 
         size_t offset = 0;
         try {
             while (offset < data.size) {
-                size_t num = read_num(data, offset);
-                if (bpc == 2) {
-                    num >>= 8; // skip lower parts
-                }
-                colors.push_back(num);
+                values.push_back(
+                    std::min<size_t>(read_num(data, offset), UINT16_MAX));
             }
         } catch (std::out_of_range&) {
         } catch (std::invalid_argument&) {
         }
 
-        return colors;
+        return values;
     }
 
     /**
-     * Read pixel data from binary data buffer.
+     * Read channel values from binary data buffer.
      * @param data data buffer
-     * @param bpc bits per channel
-     * @return array with colors
+     * @param bpc bytes per channel
+     * @return array with channel values as they are in the file
      */
-    static std::vector<argb_t::channel> read_raw(const Data& data,
-                                                 const size_t bpc)
+    static std::vector<uint16_t> read_raw(const Data& data, const size_t bpc)
     {
-        std::vector<argb_t::channel> colors;
+        std::vector<uint16_t> values;
 
         if (bpc == 1) {
-            colors.assign(data.data, data.data + data.size);
+            values.assign(data.data, data.data + data.size);
         } else {
-            // skip lower parts
-            colors.reserve(data.size / 2);
-            for (size_t i = 0; i < data.size; i += 2) {
-                colors.push_back(data.data[i]);
+            values.reserve(data.size / 2);
+            for (size_t i = 0; i + 1 < data.size; i += 2) {
+                values.push_back((data.data[i] << 8) | data.data[i + 1]);
             }
         }
 
-        return colors;
+        return values;
     }
 
     /**
@@ -275,7 +289,7 @@ private:
         size_t pos = 0;
         for (size_t y = 0; y < pm.height(); ++y) {
             for (size_t x = 0; x < pm.width(); x += 8) {
-                const uint8_t bits = pos + 1 < data.size ? data.data[pos++] : 0;
+                const uint8_t bits = pos < data.size ? data.data[pos++] : 0;
                 for (size_t bit = 0; bit < 8 && x + bit < pm.width(); ++bit) {
                     const bool val = (bits >> (7 - bit)) & 1;
                     argb_t& px = pm.at(x + bit, y);
@@ -337,14 +351,14 @@ private:
      * @param pm target pixmap
      */
     static void decode_pgm(const Data& data, const Encoding enc,
-                           const size_t bpp, Pixmap& pm)
+                           const size_t bpc, const size_t max_value, Pixmap& pm)
     {
-        const std::vector<argb_t::channel> colors =
-            enc == Encoding::Raw ? read_raw(data, bpp) : read_plain(data, bpp);
+        const std::vector<uint16_t> values =
+            enc == Encoding::Raw ? read_raw(data, bpc) : read_plain(data);
         size_t pos = 0;
         pm.foreach([&](argb_t& px) {
             const argb_t::channel color =
-                pos + 1 < colors.size() ? colors[pos++] : 0;
+                pos < values.size() ? to_8bit(values[pos++], max_value) : 0;
             px.a = argb_t::max;
             px.r = color;
             px.g = color;
@@ -359,17 +373,17 @@ private:
      * @param pm target pixmap
      */
     static void decode_ppm(const Data& data, const Encoding enc,
-                           const size_t bpp, Pixmap& pm)
+                           const size_t bpc, const size_t max_value, Pixmap& pm)
     {
-        const std::vector<argb_t::channel> colors =
-            enc == Encoding::Raw ? read_raw(data, bpp) : read_plain(data, bpp);
+        const std::vector<uint16_t> values =
+            enc == Encoding::Raw ? read_raw(data, bpc) : read_plain(data);
         size_t pos = 0;
         pm.foreach([&](argb_t& px) {
             px.a = argb_t::max;
-            if (pos + 2 < colors.size()) {
-                px.r = colors[pos++];
-                px.g = colors[pos++];
-                px.b = colors[pos++];
+            if (pos + 2 < values.size()) {
+                px.r = to_8bit(values[pos++], max_value);
+                px.g = to_8bit(values[pos++], max_value);
+                px.b = to_8bit(values[pos++], max_value);
             }
         });
     }
