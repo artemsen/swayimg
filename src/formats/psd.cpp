@@ -579,16 +579,10 @@ private:
                         const uint8_t yc =
                             sample(chan.data(), at(2, x, y), bps);
                         const uint8_t k = sample(chan.data(), at(3, x, y), bps);
-                        const int ic = 255 - c;
-                        const int im = 255 - m;
-                        const int iy = 255 - yc;
-                        const int ik = 255 - k;
-                        px.r = static_cast<uint8_t>(
-                            std::clamp(ic * ik / 255, 0, 255));
-                        px.g = static_cast<uint8_t>(
-                            std::clamp(im * ik / 255, 0, 255));
-                        px.b = static_cast<uint8_t>(
-                            std::clamp(iy * ik / 255, 0, 255));
+                        // PSD stores inverted CMYK: 0 is 100% ink
+                        px.r = static_cast<uint8_t>(c * k / 255);
+                        px.g = static_cast<uint8_t>(m * k / 255);
+                        px.b = static_cast<uint8_t>(yc * k / 255);
                         break;
                     }
                     case ColorMode::Lab:
