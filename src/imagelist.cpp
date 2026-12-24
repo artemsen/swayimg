@@ -25,7 +25,13 @@ namespace {
 int compare_strings(const std::string& l, const std::string& r,
                     const bool numeric)
 {
-    static const std::locale loc("");
+    static const std::locale loc = [] {
+        try {
+            return std::locale("");
+        } catch (const std::runtime_error&) {
+            return std::locale::classic(); // locale is not installed
+        }
+    }();
     static const std::collate<char>& coll =
         std::use_facet<std::collate<char>>(loc);
 
