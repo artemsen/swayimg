@@ -91,14 +91,92 @@ private:
         uint16_t orientation = ORIENTATION_TOPLEFT;
         TIFFGetFieldDefaulted(tiff, TIFFTAG_ORIENTATION, &orientation);
 
-        if (!TIFFReadRGBAImageOriented(
-                tiff, pm.width(), pm.height(),
-                reinterpret_cast<uint32_t*>(pm.ptr(0, 0)), orientation, 1)) {
+        char err[1024]; // size required by libtiff
+        TIFFRGBAImage img;
+        if (!TIFFRGBAImageOK(tiff, err) ||
+            !TIFFRGBAImageBegin(&img, tiff, 1, err)) {
+            return false;
+        }
+        img.req_orientation = orientation;
+
+        // libtiff returns grayscale planes inverted if 0 is white, leave them
+        // as is
+        const bool inverted =
+            !img.isContig && img.photometric == PHOTOMETRIC_MINISWHITE;
+
+        // libtiff uses this table to multiply colors by alpha, it has 256 color
+        // values for each of 256 alpha values: make it return colors as is
+        if (img.UaToAa && !inverted) {
+            for (size_t alpha = 0; alpha < 256; ++alpha) {
+                for (size_t color = 0; color < 256; ++color) {
+                    img.UaToAa[alpha * 256 + color] = color;
+                }
+            }
+        }
+
+        const bool ok =
+            TIFFRGBAImageGet(&img, reinterpret_cast<uint32_t*>(pm.ptr(0, 0)),
+                             pm.width(), pm.height());
+        TIFFRGBAImageEnd(&img);
+        if (!ok) {
             return false;
         }
 
         pm.abgr_to_argb();
+
+        // convert colors that are multiplied by alpha in the file
+        uint16_t extra_num = 0;
+        const uint16_t* extra = nullptr;
+        TIFFGetFieldDefaulted(tiff, TIFFTAG_EXTRASAMPLES, &extra_num, &extra);
+        const bool assoc_alpha =
+            extra_num != 0 && extra[0] == EXTRASAMPLE_ASSOCALPHA;
+        // some programs set this type for colors that aren't multiplied
+        if (assoc_alpha && !inverted && is_multiplied(pm)) {
+            pm.foreach([](argb_t& color) {
+                if (color.a != argb_t::min) {
+                    color.r = unpremultiply(color.r, color.a);
+                    color.g = unpremultiply(color.g, color.a);
+                    color.b = unpremultiply(color.b, color.a);
+                }
+            });
+        }
+
         return true;
+    }
+
+    /**
+     * Check if colors look multiplied by alpha.
+     * @param pm pixmap to check
+     * @return false if any color channel is greater than alpha
+     */
+    static bool is_multiplied(const Pixmap& pm)
+    {
+        for (size_t y = 0; y < pm.height(); ++y) {
+            for (size_t x = 0; x < pm.width(); ++x) {
+                const argb_t& color = pm.at(x, y);
+                const argb_t::channel brightest =
+                    std::max({ color.r, color.g, color.b });
+                if (brightest > color.a + 1) { // 1 for rounding errors
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Undo multiplication of color channel by alpha.
+     * @param channel color channel value
+     * @param alpha alpha channel value, must not be 0
+     * @return original value of the color channel
+     */
+    static argb_t::channel unpremultiply(const argb_t::channel channel,
+                                         const argb_t::channel alpha)
+    {
+        if (channel >= alpha) {
+            return argb_t::max; // can be greater because of rounding errors
+        }
+        return (channel * argb_t::max + alpha / 2) / alpha;
     }
 
     /**
