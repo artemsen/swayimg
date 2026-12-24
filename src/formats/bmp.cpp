@@ -111,6 +111,11 @@ public:
             if (!decode_rgb(pm, *bmp, palette, image_data, image_data_sz)) {
                 return nullptr;
             }
+            if (bmp->bpp == 32 && !has_alpha(pm)) {
+                pm.foreach([](argb_t& color) {
+                    color.a = argb_t::max;
+                });
+            }
         } else {
             return nullptr;
         }
@@ -479,6 +484,24 @@ private:
         }
 
         return true;
+    }
+
+    /**
+     * Check if the image has alpha channel: the 4th byte of 32-bit pixels is
+     * often unused and set to 0.
+     * @param pm pixmap to check
+     * @return false if alpha is 0 in all pixels
+     */
+    static bool has_alpha(const Pixmap& pm)
+    {
+        for (size_t y = 0; y < pm.height(); ++y) {
+            for (size_t x = 0; x < pm.width(); ++x) {
+                if (pm.at(x, y).a != argb_t::min) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 };
 
