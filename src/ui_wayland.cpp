@@ -643,9 +643,11 @@ public:
     {
         UiWayland* ui = reinterpret_cast<UiWayland*>(data);
 
-        if (width > 0 && height > 0) {
+        if (width > 0 && height > 0 &&
+            (width != ui->width || height != ui->height)) {
             ui->width = width;
             ui->height = height;
+            ui->resized = true;
         }
 
         // get current fullscreen state
@@ -681,17 +683,16 @@ public:
         UiWayland* ui = reinterpret_cast<UiWayland*>(data);
         const Size window = ui->get_window_size();
 
-        if (window.width == ui->wnd_buffer.width() &&
-            window.height == ui->wnd_buffer.height()) {
-            return; // reuse existing buffer
+        if (!ui->resized) {
+            return; // same size as before
         }
+        ui->resized = false;
 
         if (ui->wl.viewport) {
             wp_viewport_set_destination(ui->wl.viewport, ui->width, ui->height);
         }
 
-        Application::self().add_event(
-            AppEvent::WindowResize { ui->get_window_size() });
+        Application::self().add_event(AppEvent::WindowResize { window });
         Application::self().add_event(AppEvent::WindowRedraw {});
     }
 
@@ -975,6 +976,7 @@ bool UiWayland::initialize(const std::string& app_id)
     }
     if (wl.viewporter) {
         wl.viewport = wp_viewporter_get_viewport(wl.viewporter, wl.surface);
+        wp_viewport_set_destination(wl.viewport, width, height);
     }
 
     if (wl.ctype_mgr) {

@@ -254,5 +254,6 @@ public:
     bool fullscreen;      ///< Full screen mode
     int32_t width;        ///< Window width
     int32_t height;       ///< Window height
+    bool resized = false; ///< Size changed by the compositor
     uint32_t cursor_hide; ///< Timeout to hide cursor, 3 sec
 };
