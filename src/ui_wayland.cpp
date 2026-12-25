@@ -683,6 +683,8 @@ public:
         xdg_surface_ack_configure(surface, serial);
 
         UiWayland* ui = reinterpret_cast<UiWayland*>(data);
+        ui->flush_poll = POLLIN;
+
         const Size window = ui->get_window_size();
 
         if (ui->wl.viewport) {
@@ -854,6 +856,7 @@ bool WaylandBuffer::alloc_locked(struct wl_shm* shm, size_t width,
     wl_shm_pool_destroy(pool);
 
     pm.attach(Pixmap::ARGB, width, height, data);
+    empty = true;
 
     return true;
 }
@@ -883,6 +886,7 @@ Pixmap* WaylandBuffer::lock(struct wl_shm* shm, size_t width, size_t height)
 void WaylandBuffer::unlock()
 {
     assert(buffer);
+    empty = false;
     mutex.unlock();
 }
 
@@ -895,6 +899,10 @@ void WaylandBuffer::draw_complete()
 void WaylandBuffer::flush(struct wl_surface* surface)
 {
     const std::scoped_lock lock(mutex);
+    if (empty) {
+        draw_complete(); // frame was lost on reallocation, don't wait for it
+        return;
+    }
     if (buffer) {
         wl_surface_attach(surface, buffer, 0, 0);
         wl_surface_damage_buffer(surface, 0, 0, pm.width(), pm.height());
@@ -1024,7 +1032,7 @@ void UiWayland::run()
              },
             {
              .fd = flush_event,
-             .events = POLLIN,
+             .events = 0,
              .revents = 0,
              },
             {
@@ -1041,6 +1049,9 @@ void UiWayland::run()
                 wl_display_dispatch_pending(wl.display);
             }
             wl_display_flush(wl.display);
+
+            // a buffer must not be attached before the first configure event
+            fds[2].events = flush_poll;
 
             // poll events
             if (poll(fds, sizeof(fds) / sizeof(fds[0]), -1) <= 0) {

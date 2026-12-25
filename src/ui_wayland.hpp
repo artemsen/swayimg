@@ -160,6 +160,7 @@ private:
     std::mutex mutex;               ///< Buffer lock
     wl_buffer* buffer = nullptr;    ///< Wayland buffer
     Pixmap pm;                      ///< Pixmap attached to the buffer
+    bool empty = true;              ///< Nothing is drawn in the buffer yet
 };
 
 /** Wayland based user interface. */
@@ -230,6 +231,7 @@ private:
     } wl;
 
     WaylandBuffer wnd_buffer; ///< Window buffer
+    short flush_poll = 0;     ///< Poll mask for flush event, 0 until configured
 
     uint32_t scale = FRACTION_SCALE_DEN; ///< Window scale factor (WL format)
 
