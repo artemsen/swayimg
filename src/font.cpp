@@ -203,11 +203,11 @@ private:
  * Rasterize the glyph from the loaded slot.
  * @param glyph loaded glyph slot
  * @param baseline offset from the top of the pixmap to the baseline
- * @return rasterized pixmap
+ * @return rasterized glyph image with its layout metrics
  */
-Pixmap rasterize_glyph(FT_GlyphSlot glyph, const size_t baseline)
+Font::Glyph rasterize_glyph(FT_GlyphSlot glyph, const size_t baseline)
 {
-    Pixmap pm;
+    Font::Glyph result;
 
     const FT_Bitmap& bitmap = glyph->bitmap;
 
@@ -215,39 +215,61 @@ Pixmap rasterize_glyph(FT_GlyphSlot glyph, const size_t baseline)
     // which matches the native argb_t layout, everything else is a mask
     const bool color = bitmap.pixel_mode == FT_PIXEL_MODE_BGRA;
 
-    // calculate pixmap size in pixels
+    // distance between consecutive baselines sets the vertical pixmap extend
     const FT_Size_Metrics& metrics = glyph->face->size->metrics;
-    const size_t width = glyph->advance.x / POINT_FACTOR;
-    // total pixmap height: the shared baseline row plus enough room below it
-    // for the deepest glyph of this face, so nothing is clipped below the line
     const size_t height =
         baseline + static_cast<size_t>(-metrics.descender) / POINT_FACTOR;
+
+    // the glyph advances the pen by its advance width
+    result.advance = static_cast<size_t>(std::max<FT_Pos>(
+        0, glyph->advance.x / static_cast<FT_Pos>(POINT_FACTOR)));
 
     // a glyph with no visible bitmap (e.g. a space) has no ink to draw; emit a
     // transparent box that still advances by the glyph's real horizontal
     // advance so spacing is preserved
     if (bitmap.width == 0 || bitmap.rows == 0) {
-        pm.create(Pixmap::GS, width, height);
-        return pm;
+        result.pm.create(Pixmap::GS, result.advance, height);
+        return result;
     }
 
-    // calculate intersection glyph bitmap with destination pixmap
-    const Rectangle rc_glyph(glyph->bitmap_left,
-                             static_cast<ssize_t>(baseline) - glyph->bitmap_top,
-                             bitmap.width, bitmap.rows);
-    const Rectangle rc_pm = rc_glyph.intersect({ 0, 0, width, height });
+    // The glyph origin (pen position) must stay at a fixed column inside the
+    // pixmap so that advances add up correctly. Leave room to the left of the
+    // origin when the ink overhangs it (negative @c bitmap_left).
+    const ssize_t origin_x = std::max<ssize_t>(0, -glyph->bitmap_left);
+    result.origin_x = static_cast<size_t>(origin_x);
 
-    pm.create(color ? Pixmap::ARGB : Pixmap::GS, width, height);
+    // horizontal ink extent of the glyph within the pixmap
+    const ssize_t ink_left = origin_x + glyph->bitmap_left;
+    const ssize_t ink_right = ink_left + static_cast<ssize_t>(bitmap.width);
+    // pixmap must hold all ink; it may be wider than the advance for
+    // overhanging glyphs (e.g. a serif 'j' extending past its advance)
+    const size_t width =
+        static_cast<size_t>(std::max<ssize_t>(ink_right, result.advance));
 
-    // copy bitmap to the target pixmap
-    const size_t copy_width = rc_pm.width * (color ? sizeof(argb_t) : 1);
-    for (size_t y = 0; y < rc_pm.height; ++y) {
-        const uint8_t* src = &bitmap.buffer[y * bitmap.pitch];
-        uint8_t* dst = static_cast<uint8_t*>(pm.ptr(rc_pm.x, rc_pm.y + y));
+    result.pm.create(color ? Pixmap::ARGB : Pixmap::GS, width, height);
+
+    // calculate the visible intersection of the glyph bitmap with the pixmap
+    const Rectangle rc_dst(ink_left,
+                           static_cast<ssize_t>(baseline) - glyph->bitmap_top,
+                           bitmap.width, bitmap.rows);
+    const Rectangle rc = rc_dst.intersect({ 0, 0, width, height });
+    if (!rc) {
+        return result; // fully clipped (should not happen for visible glyphs)
+    }
+
+    // copy the visible part of the bitmap to the pixmap
+    const size_t bpp = color ? sizeof(argb_t) : 1;
+    const size_t copy_width = rc.width * bpp;
+    const size_t src_x = static_cast<size_t>(rc.x - ink_left);
+    const size_t src_y = static_cast<size_t>(rc.y - rc_dst.y);
+    for (size_t y = 0; y < rc.height; ++y) {
+        const uint8_t* src =
+            &bitmap.buffer[(src_y + y) * bitmap.pitch + src_x * bpp];
+        uint8_t* dst = static_cast<uint8_t*>(result.pm.ptr(rc.x, rc.y + y));
         std::memcpy(dst, src, copy_width);
     }
 
-    return pm;
+    return result;
 }
 
 } // anonymous namespace
@@ -352,7 +374,7 @@ void Font::set_scale(const double scale)
     set_size(size);
 }
 
-const Pixmap* Font::get_glyph(const wchar_t ch)
+const Font::Glyph* Font::get_glyph(const wchar_t ch)
 {
     if (!ft_face) {
         return nullptr; // font not yet loaded
@@ -394,9 +416,9 @@ void FontSet::set_scale(const double scale)
     }
 }
 
-const Pixmap* FontSet::get_glyph(const wchar_t ch)
+const Font::Glyph* FontSet::get_glyph(const wchar_t ch)
 {
-    const Pixmap* glyph;
+    const Font::Glyph* glyph;
 
     // load the default font if it is not already loaded
     if (!ft_face) {

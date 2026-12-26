@@ -43,43 +43,7 @@ public:
         pm.create(Pixmap::ARGB, wnd_size.width, wnd_size.height);
         pm.fill({ 0, 0, pm.width(), pm.height() }, bkg);
 
-        // render text
-        size_t y = 0;
-        for (size_t i = 1; y < pm.height(); ++i) {
-            font.set_size(12 + i * i);
-
-            size_t height = 0;
-            size_t x = 0;
-            for (const wchar_t ch : text) {
-                const Pixmap* glyph = font.get_glyph(ch);
-                if (!glyph) {
-                    continue;
-                }
-                const Point pos {
-                    .x = static_cast<ssize_t>(x),
-                    .y = static_cast<ssize_t>(y),
-                };
-                if (glyph->format() == Pixmap::GS) {
-                    pm.mask(*glyph, pos, color);
-                } else {
-                    pm.blend(*glyph, pos);
-                }
-
-                if (height == 0) {
-                    height = glyph->height();
-                }
-
-                x += glyph->width();
-                if (x > pm.width()) {
-                    break;
-                }
-            }
-
-            if (height == 0) {
-                break; // no one glyph loaded
-            }
-            y += height;
-        }
+        render(text, font, pm);
 
         image->format = "Font";
         const char* name = font.name();
@@ -108,6 +72,57 @@ public:
                 wide.resize(len);
                 text = wide;
             }
+        }
+    }
+
+private:
+    /**
+     * Render text line to pixmap.
+     * @param line text to render
+     * @param font font to use
+     * @param pm target pixmap
+     */
+    void render(const std::wstring& line, Font& font, Pixmap& pm) const
+    {
+        size_t y = 0;
+        for (size_t i = 1; y < pm.height(); ++i) {
+            font.set_size(12 + i * i);
+
+            size_t height = 0;
+            size_t x = 0;
+            for (const wchar_t ch : line) {
+                const Font::Glyph* glyph = font.get_glyph(ch);
+                if (!glyph) {
+                    glyph = font.get_glyph('?');
+                    if (!glyph) {
+                        continue;
+                    }
+                }
+                const Point pos {
+                    .x = static_cast<ssize_t>(x) -
+                        static_cast<ssize_t>(glyph->origin_x),
+                    .y = static_cast<ssize_t>(y),
+                };
+                if (glyph->pm.format() == Pixmap::GS) {
+                    pm.mask(glyph->pm, pos, color);
+                } else {
+                    pm.blend(glyph->pm, pos);
+                }
+
+                if (height == 0) {
+                    height = glyph->pm.height();
+                }
+
+                x += glyph->advance;
+                if (x > pm.width()) {
+                    break;
+                }
+            }
+
+            if (height == 0) {
+                break; // no one glyph loaded
+            }
+            y += height;
         }
     }
 

@@ -374,9 +374,9 @@ size_t Text::TextLine::width() const
 {
     size_t width = 0;
     for (const wchar_t ch : text) {
-        const Pixmap* glyph = fonts.get_glyph(ch);
+        const Font::Glyph* glyph = fonts.get_glyph(ch);
         if (glyph) {
-            width += glyph->width();
+            width += glyph->advance;
         }
     }
     if (width) {
@@ -388,9 +388,9 @@ size_t Text::TextLine::width() const
 size_t Text::TextLine::height() const
 {
     for (const wchar_t ch : text) {
-        const Pixmap* glyph = fonts.get_glyph(ch);
+        const Font::Glyph* glyph = fonts.get_glyph(ch);
         if (glyph) {
-            const size_t height = glyph->height();
+            const size_t height = glyph->pm.height();
             if (height) {
                 return height;
             }
@@ -419,18 +419,23 @@ void Text::TextLine::draw(Pixmap& target, const Point& pos, const argb_t color,
 
     // draw glyphs
     for (const wchar_t ch : text) {
-        const Pixmap* glyph = fonts.get_glyph(ch);
+        const Font::Glyph* glyph = fonts.get_glyph(ch);
         if (glyph) {
-            if (glyph->format() == Pixmap::ARGB) {
-                target.blend(*glyph, pt);
+            // place the glyph so its origin (pen position) lands at pt
+            const Point gp {
+                .x = pt.x - static_cast<ssize_t>(glyph->origin_x),
+                .y = pt.y,
+            };
+            if (glyph->pm.format() == Pixmap::ARGB) {
+                target.blend(glyph->pm, gp);
             } else {
                 if (shoff) {
-                    const Point sp = pt + Point { .x = shoff, .y = shoff };
-                    target.mask(*glyph, sp, shadow);
+                    const Point sp = gp + Point { .x = shoff, .y = shoff };
+                    target.mask(glyph->pm, sp, shadow);
                 }
-                target.mask(*glyph, pt, color);
+                target.mask(glyph->pm, gp, color);
             }
-            pt.x += glyph->width();
+            pt.x += static_cast<ssize_t>(glyph->advance);
             if (pt.x > max_x) {
                 break;
             }

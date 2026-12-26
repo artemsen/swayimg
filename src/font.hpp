@@ -22,6 +22,13 @@ public:
     Font() noexcept;
     virtual ~Font() = default;
 
+    /** Rendered glyph image and its horizontal layout metrics. */
+    struct Glyph {
+        Pixmap pm;           ///< Glyph image
+        size_t advance = 0;  ///< Horizontal advance
+        size_t origin_x = 0; ///< Offset from the pixmap's left edge
+    };
+
     /**
      * Load font by name.
      * @param name font face name
@@ -77,7 +84,7 @@ public:
      * @param ch character to render
      * @return glyph pixmap, nullptr if not found
      */
-    virtual const Pixmap* get_glyph(const wchar_t ch);
+    virtual const Glyph* get_glyph(const wchar_t ch);
 
     /**
      * Override the baseline offset (pixels from the top of a glyph pixmap to
@@ -111,7 +118,7 @@ protected:
     double scale { 1.0 };        ///< Font scale
     size_t baseline { 0 };       ///< Offset from the top of glyph
 
-    std::unordered_map<wchar_t, Pixmap> glyphs; ///< Rendered glyph images
+    std::unordered_map<wchar_t, Glyph> glyphs; ///< Rendered glyph images
 };
 
 /** Set of fonts. */
@@ -134,7 +141,7 @@ public:
      * @param ch character to render
      * @return glyph pixmap, nullptr if not found
      */
-    const Pixmap* get_glyph(const wchar_t ch) override;
+    const Glyph* get_glyph(const wchar_t ch) override;
 
 private:
     using FontPtr = std::unique_ptr<Font>;
