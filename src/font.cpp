@@ -202,9 +202,10 @@ private:
 /**
  * Rasterize the glyph from the loaded slot.
  * @param glyph loaded glyph slot
+ * @param baseline offset from the top of the pixmap to the baseline
  * @return rasterized pixmap
  */
-Pixmap rasterize_glyph(FT_GlyphSlot glyph)
+Pixmap rasterize_glyph(FT_GlyphSlot glyph, const size_t baseline)
 {
     Pixmap pm;
 
@@ -215,20 +216,26 @@ Pixmap rasterize_glyph(FT_GlyphSlot glyph)
     const bool color = bitmap.pixel_mode == FT_PIXEL_MODE_BGRA;
 
     // calculate pixmap size in pixels
+    const FT_Size_Metrics& metrics = glyph->face->size->metrics;
     const size_t width = glyph->advance.x / POINT_FACTOR;
-    const size_t base_h = glyph->face->size->metrics.height / POINT_FACTOR;
-    const size_t height = base_h + base_h / 3; // dirty hack
+    // total pixmap height: the shared baseline row plus enough room below it
+    // for the deepest glyph of this face, so nothing is clipped below the line
+    const size_t height =
+        baseline + static_cast<size_t>(-metrics.descender) / POINT_FACTOR;
 
-    // calculate intersection glyph bitmap with destination pixmap
-    const Rectangle rc_glyph(glyph->bitmap_left,
-                             static_cast<ssize_t>(base_h) - glyph->bitmap_top,
-                             bitmap.width, bitmap.rows);
-    const Rectangle rc_pm = rc_glyph.intersect({ 0, 0, width, height });
-    if (!rc_pm) {
-        // space
+    // a glyph with no visible bitmap (e.g. a space) has no ink to draw; emit a
+    // transparent box that still advances by the glyph's real horizontal
+    // advance so spacing is preserved
+    if (bitmap.width == 0 || bitmap.rows == 0) {
         pm.create(Pixmap::GS, width, height);
         return pm;
     }
+
+    // calculate intersection glyph bitmap with destination pixmap
+    const Rectangle rc_glyph(glyph->bitmap_left,
+                             static_cast<ssize_t>(baseline) - glyph->bitmap_top,
+                             bitmap.width, bitmap.rows);
+    const Rectangle rc_pm = rc_glyph.intersect({ 0, 0, width, height });
 
     pm.create(color ? Pixmap::ARGB : Pixmap::GS, width, height);
 
@@ -335,6 +342,7 @@ void Font::set_size(const size_t size)
     if (ft_face) {
         glyphs.clear();
         FT_Set_Pixel_Sizes(ft_face, 0, size * scale);
+        baseline = ft_face->size->metrics.height / POINT_FACTOR;
     }
 }
 
@@ -360,7 +368,8 @@ const Pixmap* Font::get_glyph(const wchar_t ch)
     const FT_UInt index = FT_Get_Char_Index(ft_face, ch);
     constexpr FT_Int32 flags = FT_LOAD_RENDER | FT_LOAD_COLOR | FT_LOAD_NO_SVG;
     if (index != 0 && FT_Load_Glyph(ft_face, index, flags) == FT_Err_Ok) {
-        auto [it, _] = glyphs.insert({ ch, rasterize_glyph(ft_face->glyph) });
+        auto [it, _] =
+            glyphs.insert({ ch, rasterize_glyph(ft_face->glyph, baseline) });
         return &it->second;
     }
 
@@ -372,6 +381,7 @@ void FontSet::set_size(const size_t size)
     Font::set_size(size);
     for (auto& font : fonts) {
         font->set_size(size);
+        font->set_baseline(get_baseline());
     }
 }
 
@@ -380,6 +390,7 @@ void FontSet::set_scale(const double scale)
     Font::set_scale(scale);
     for (auto& font : fonts) {
         font->set_scale(scale);
+        font->set_baseline(get_baseline());
     }
 }
 
@@ -414,6 +425,7 @@ const Pixmap* FontSet::get_glyph(const wchar_t ch)
             if (font->load(path)) {
                 font->set_size(size);
                 font->set_scale(scale);
+                font->set_baseline(get_baseline());
                 glyph = font->get_glyph(ch);
                 if (glyph) {
                     fonts.emplace_back(std::move(font));

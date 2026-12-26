@@ -13,6 +13,8 @@ Pixmap::Pixmap(const Format format, const size_t width, const size_t height,
 void Pixmap::create(const Format format, const size_t width,
                     const size_t height)
 {
+    assert(width && height);
+
     pm_format = format;
     pm_width = width;
     pm_height = height;

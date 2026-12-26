@@ -80,6 +80,19 @@ public:
     virtual const Pixmap* get_glyph(const wchar_t ch);
 
     /**
+     * Override the baseline offset (pixels from the top of a glyph pixmap to
+     * the baseline) used when rasterizing this font's glyphs.
+     * @param value new baseline offset
+     */
+    void set_baseline(const size_t value) { baseline = value; }
+
+    /**
+     * Get the baseline offset used for this font's glyphs.
+     * @return baseline offset in pixels
+     */
+    size_t get_baseline() const { return baseline; }
+
+    /**
      * Check if font is loaded.
      * @return true if font is loaded
      */
@@ -96,6 +109,7 @@ protected:
     FT_Face ft_face { nullptr }; ///< Font face instance
     size_t size;                 ///< Font size in pixels
     double scale { 1.0 };        ///< Font scale
+    size_t baseline { 0 };       ///< Offset from the top of glyph
 
     std::unordered_map<wchar_t, Pixmap> glyphs; ///< Rendered glyph images
 };
