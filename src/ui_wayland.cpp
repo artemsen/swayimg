@@ -303,6 +303,10 @@ public:
                                         window.height)) {
                 return;
             }
+            if (ui->wl.viewport) {
+                wp_viewport_set_destination(ui->wl.viewport, ui->width,
+                                            ui->height);
+            }
             Application::self().add_event(AppEvent::WindowRescale {
                 static_cast<double>(ui->scale) / UiWayland::FRACTION_SCALE_DEN,
             });
@@ -681,13 +685,13 @@ public:
         UiWayland* ui = reinterpret_cast<UiWayland*>(data);
         const Size window = ui->get_window_size();
 
+        if (ui->wl.viewport) {
+            wp_viewport_set_destination(ui->wl.viewport, ui->width, ui->height);
+        }
+
         if (window.width == ui->wnd_buffer.width() &&
             window.height == ui->wnd_buffer.height()) {
             return; // reuse existing buffer
-        }
-
-        if (ui->wl.viewport) {
-            wp_viewport_set_destination(ui->wl.viewport, ui->width, ui->height);
         }
 
         Application::self().add_event(
