@@ -19,6 +19,8 @@ public:
     static constexpr const uint8_t SIGNATURE_TTF[] = { 0x00, 0x01, 0x00, 0x00 };
     static constexpr const uint8_t SIGNATURE_OTF[] = { 0x4f, 0x54, 0x54, 0x4f };
     static constexpr const uint8_t SIGNATURE_WOFF[] = { 0x77, 0x4f, 0x46 };
+    // Max number of characters printed as fallback
+    static constexpr const size_t FALLBACK_MAX_CHARS = 42;
 
     [[nodiscard]] ImagePtr decode(const Data& data) const override
     {
@@ -43,7 +45,16 @@ public:
         pm.create(Pixmap::ARGB, wnd_size.width, wnd_size.height);
         pm.fill({ 0, 0, pm.width(), pm.height() }, bkg);
 
-        render(text, font, pm);
+        // some fonts (e.g. symbol/emoji fonts) may lack glyphs for the
+        // template text, so replace the text with any available characters
+        std::wstring render_text;
+        if (font.is_available(text)) {
+            render_text = text;
+        } else {
+            render_text = font.get_available(FALLBACK_MAX_CHARS);
+        }
+
+        render(render_text, font, pm);
 
         image->format = "Font";
         const char* name = font.name();

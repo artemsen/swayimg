@@ -226,9 +226,12 @@ Font::Glyph rasterize_glyph(FT_GlyphSlot glyph, const size_t baseline)
 
     // a glyph with no visible bitmap (e.g. a space) has no ink to draw; emit a
     // transparent box that still advances by the glyph's real horizontal
-    // advance so spacing is preserved
+    // advance so spacing is preserved. Some fonts expose a glyph index but no
+    // ink and a zero advance (e.g. digits in an emoji font rendered without
+    // SVG support); never allocate a degenerate zero-sized pixmap for them.
     if (bitmap.width == 0 || bitmap.rows == 0) {
-        result.pm.create(Pixmap::GS, result.advance, height);
+        result.pm.create(Pixmap::GS, std::max<size_t>(1, result.advance),
+                         std::max<size_t>(1, height));
         return result;
     }
 
@@ -243,8 +246,8 @@ Font::Glyph rasterize_glyph(FT_GlyphSlot glyph, const size_t baseline)
     const ssize_t ink_right = ink_left + static_cast<ssize_t>(bitmap.width);
     // pixmap must hold all ink; it may be wider than the advance for
     // overhanging glyphs (e.g. a serif 'j' extending past its advance)
-    const size_t width =
-        static_cast<size_t>(std::max<ssize_t>(ink_right, result.advance));
+    const size_t width = static_cast<size_t>(std::max<ssize_t>(
+        { 1, ink_right, static_cast<ssize_t>(result.advance) }));
 
     result.pm.create(color ? Pixmap::ARGB : Pixmap::GS, width, height);
 
@@ -396,6 +399,44 @@ const Font::Glyph* Font::get_glyph(const wchar_t ch)
     }
 
     return nullptr; // glyph not found
+}
+
+bool Font::is_available(const std::wstring& text)
+{
+    if (!ft_face || !ft_face->charmap) {
+        return false;
+    }
+    return std::ranges::any_of(text, [&](const wchar_t ch) {
+        const FT_UInt index = FT_Get_Char_Index(ft_face, ch);
+        constexpr FT_Int32 flags =
+            FT_LOAD_RENDER | FT_LOAD_COLOR | FT_LOAD_NO_SVG;
+        return index != 0 &&
+            FT_Load_Glyph(ft_face, index, flags) == FT_Err_Ok &&
+            ft_face->glyph->bitmap.width > 0 && ft_face->glyph->bitmap.rows > 0;
+    });
+}
+
+std::wstring Font::get_available(const size_t max) const
+{
+    std::wstring result;
+    if (!ft_face || !ft_face->charmap || max == 0) {
+        return result;
+    }
+    // collect characters that render as non-empty glyphs, skipping blank
+    // ones (e.g. space) so a preview stays visible
+    constexpr FT_Int32 flags = FT_LOAD_RENDER | FT_LOAD_COLOR | FT_LOAD_NO_SVG;
+    FT_UInt glyph_index = 0;
+    FT_UInt charcode = FT_Get_First_Char(ft_face, &glyph_index);
+    while (glyph_index != 0 && result.size() < max) {
+        const FT_UInt index = FT_Get_Char_Index(ft_face, charcode);
+        if (index != 0 && FT_Load_Glyph(ft_face, index, flags) == FT_Err_Ok &&
+            ft_face->glyph->bitmap.width > 0 &&
+            ft_face->glyph->bitmap.rows > 0) {
+            result.push_back(static_cast<wchar_t>(charcode));
+        }
+        charcode = FT_Get_Next_Char(ft_face, charcode, &glyph_index);
+    }
+    return result;
 }
 
 void FontSet::set_size(const size_t size)

@@ -100,6 +100,20 @@ public:
     size_t get_baseline() const { return baseline; }
 
     /**
+     * Check whether this font contains any of the text characters.
+     * @param text characters to check
+     * @return true if at least one character glyph is exists
+     */
+    bool is_available(const std::wstring& text);
+
+    /**
+     * Get characters that render as non-empty glyphs in this font.
+     * @param max maximum number of characters to collect
+     * @return string of available characters, empty if the font has none
+     */
+    std::wstring get_available(const size_t max) const;
+
+    /**
      * Check if font is loaded.
      * @return true if font is loaded
      */
