@@ -7,6 +7,8 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <string>
+
 namespace {
 ImagePtr load_image(const char* path)
 {
@@ -85,3 +87,18 @@ TEST(ImageTest, Exif)
     EXPECT_EQ(image->meta["Exif.Image.Model"], "Pixel 7");
 }
 #endif
+
+TEST(ImageTest, PnmMaxValue)
+{
+    // raw 12 bit PGM with two pixels: 2048 and 4095
+    const std::string pnm("P5 2 1 4095\n\x08\x00\x0f\xff", 16);
+    const ImageFormat::Data data = {
+        .data = reinterpret_cast<const uint8_t*>(pnm.data()),
+        .size = pnm.size(),
+    };
+    const ImagePtr image = FormatFactory::self().decode(data);
+    ASSERT_TRUE(image);
+    const Pixmap& pm = image->frames[0].pm;
+    EXPECT_EQ(pm.at(0, 0).r, 128);
+    EXPECT_EQ(pm.at(1, 0).r, 255);
+}
