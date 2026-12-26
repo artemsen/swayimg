@@ -131,6 +131,7 @@ protected:
     size_t size;                 ///< Font size in pixels
     double scale { 1.0 };        ///< Font scale
     size_t baseline { 0 };       ///< Offset from the top of glyph
+    bool fixed_size { false };   ///< Font is bitmap
 
     std::unordered_map<wchar_t, Glyph> glyphs; ///< Rendered glyph images
 };
