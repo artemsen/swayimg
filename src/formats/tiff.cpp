@@ -98,6 +98,22 @@ private:
         }
 
         pm.abgr_to_argb();
+
+        // restore the original (straight) RGB values
+        pm.foreach([](argb_t& color) {
+            if (color.a != argb_t::min && color.a != argb_t::max) {
+                color.b = (static_cast<uint32_t>(color.b) * argb_t::max +
+                           color.a / 2) /
+                    color.a;
+                color.g = (static_cast<uint32_t>(color.g) * argb_t::max +
+                           color.a / 2) /
+                    color.a;
+                color.r = (static_cast<uint32_t>(color.r) * argb_t::max +
+                           color.a / 2) /
+                    color.a;
+            }
+        });
+
         return true;
     }
 
