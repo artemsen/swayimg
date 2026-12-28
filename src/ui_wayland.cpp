@@ -683,6 +683,11 @@ public:
         xdg_surface_ack_configure(surface, serial);
 
         UiWayland* ui = reinterpret_cast<UiWayland*>(data);
+        ui->xdg_configured = true;
+
+        // flush a buffer that was rendered before the first configure
+        ui->flush_event.set();
+
         const Size window = ui->get_window_size();
 
         if (ui->wl.viewport) {
@@ -1005,6 +1010,7 @@ bool UiWayland::initialize(const std::string& app_id)
     }
 
     wl_surface_commit(wl.surface);
+    wl_display_roundtrip(wl.display);
 
     return true;
 }
@@ -1064,7 +1070,9 @@ void UiWayland::run()
             // buffer flush
             if (fds[2].revents & POLLIN) {
                 flush_event.reset();
-                wnd_buffer.flush(wl.surface);
+                if (xdg_configured) {
+                    wnd_buffer.flush(wl.surface);
+                }
             }
 
             // read and handle key repeat events from timer

@@ -231,6 +231,8 @@ private:
 
     WaylandBuffer wnd_buffer; ///< Window buffer
 
+    std::atomic<bool> xdg_configured = false; ///< XDG surface ready flag
+
     uint32_t scale = FRACTION_SCALE_DEN; ///< Window scale factor (WL format)
 
     Xkb xkb; ///< X keyboard extension
