@@ -189,6 +189,10 @@ public:
     void commit_surface() override;
 
 private:
+    /** Event loop handler. */
+    void event_loop();
+
+private:
     // Fractional scale denominator (Wayland constant)
     static constexpr const size_t FRACTION_SCALE_DEN = 120;
 

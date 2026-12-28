@@ -1017,75 +1017,77 @@ bool UiWayland::initialize(const std::string& app_id)
 
 void UiWayland::run()
 {
-    thread = std::thread([this] {
-        pollfd fds[] = {
-            {
-             .fd = stop_event,
-             .events = POLLIN,
-             .revents = 0,
-             },
-            {
-             .fd = wl_display_get_fd(wl.display),
-             .events = POLLIN,
-             .revents = 0,
-             },
-            {
-             .fd = flush_event,
-             .events = POLLIN,
-             .revents = 0,
-             },
-            {
-             .fd = xkb.repeat_fd(),
-             .events = POLLIN,
-             .revents = 0,
-             },
-        };
+    thread = std::thread(&UiWayland::event_loop, this);
+}
 
-        // main event loop
-        while (true) {
-            // prepare to read wayland events
-            while (wl_display_prepare_read(wl.display) != 0) {
-                wl_display_dispatch_pending(wl.display);
-            }
-            wl_display_flush(wl.display);
+void UiWayland::event_loop()
+{
+    pollfd fds[] = {
+        {
+         .fd = stop_event,
+         .events = POLLIN,
+         .revents = 0,
+         },
+        {
+         .fd = wl_display_get_fd(wl.display),
+         .events = POLLIN,
+         .revents = 0,
+         },
+        {
+         .fd = flush_event,
+         .events = POLLIN,
+         .revents = 0,
+         },
+        {
+         .fd = xkb.repeat_fd(),
+         .events = POLLIN,
+         .revents = 0,
+         },
+    };
 
-            // poll events
-            if (poll(fds, sizeof(fds) / sizeof(fds[0]), -1) <= 0) {
-                wl_display_cancel_read(wl.display);
-                continue;
-            }
+    // main event loop
+    while (true) {
+        // prepare to read wayland events
+        while (wl_display_prepare_read(wl.display) != 0) {
+            wl_display_dispatch_pending(wl.display);
+        }
+        wl_display_flush(wl.display);
 
-            if (fds[0].revents & POLLIN) {
-                break; // stop event
-            }
+        // poll events
+        if (poll(fds, sizeof(fds) / sizeof(fds[0]), -1) <= 0) {
+            wl_display_cancel_read(wl.display);
+            continue;
+        }
 
-            // read and handle wayland events
-            if (fds[1].revents & POLLIN) {
-                wl_display_read_events(wl.display);
-                wl_display_dispatch_pending(wl.display);
-            } else {
-                wl_display_cancel_read(wl.display);
-            }
+        if (fds[0].revents & POLLIN) {
+            break; // stop event
+        }
 
-            // buffer flush
-            if (fds[2].revents & POLLIN) {
-                flush_event.reset();
-                if (xdg_configured) {
-                    wnd_buffer.flush(wl.surface);
-                }
-            }
+        // read and handle wayland events
+        if (fds[1].revents & POLLIN) {
+            wl_display_read_events(wl.display);
+            wl_display_dispatch_pending(wl.display);
+        } else {
+            wl_display_cancel_read(wl.display);
+        }
 
-            // read and handle key repeat events from timer
-            if (fds[3].revents & POLLIN) {
-                const auto [key, repeat] = xkb.get_repeat();
-                const keymod_t km = xkb.get_modifiers();
-                for (size_t i = 0; i < repeat; ++i) {
-                    Application::self().add_event(
-                        AppEvent::KeyPress { key, km });
-                }
+        // buffer flush
+        if (fds[2].revents & POLLIN) {
+            flush_event.reset();
+            if (xdg_configured) {
+                wnd_buffer.flush(wl.surface);
             }
         }
-    });
+
+        // read and handle key repeat events from timer
+        if (fds[3].revents & POLLIN) {
+            const auto [key, repeat] = xkb.get_repeat();
+            const keymod_t km = xkb.get_modifiers();
+            for (size_t i = 0; i < repeat; ++i) {
+                Application::self().add_event(AppEvent::KeyPress { key, km });
+            }
+        }
+    }
 }
 
 void UiWayland::stop()
