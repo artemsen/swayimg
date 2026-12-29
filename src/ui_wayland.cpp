@@ -1160,6 +1160,7 @@ void UiWayland::set_fullscreen(const bool enable)
         } else {
             xdg_toplevel_unset_fullscreen(wl.xtoplevel);
         }
+        wl_display_flush(wl.display);
     }
 }
 
