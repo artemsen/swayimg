@@ -83,8 +83,12 @@ std::tuple<xkb_keysym_t, size_t> Xkb::get_repeat() const
         ++count;
     }
 
-    const xkb_keysym_t repeat_key =
-        xkb_keysym_to_lower(xkb_state_key_get_one_sym(state, repeat_code));
+    if (!state) {
+        return std::make_tuple(XKB_KEY_NoSymbol, 0);
+    }
+
+    const xkb_keysym_t keysym = xkb_state_key_get_one_sym(state, repeat_code);
+    const xkb_keysym_t repeat_key = xkb_keysym_to_lower(keysym);
     return std::make_tuple(repeat_key, count);
 }
 
@@ -98,14 +102,13 @@ void Xkb::update_modifiers(const xkb_mod_mask_t depressed,
                            const xkb_mod_mask_t locked,
                            const xkb_layout_index_t layout)
 {
-    assert(state);
-    xkb_state_update_mask(state, depressed, latched, locked, 0, 0, layout);
+    if (state) {
+        xkb_state_update_mask(state, depressed, latched, locked, 0, 0, layout);
+    }
 }
 
 keymod_t Xkb::get_modifiers() const
 {
-    assert(state);
-
     keymod_t mods = KEYMOD_NONE;
     if (state) {
         if (xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CTRL,
@@ -126,7 +129,9 @@ keymod_t Xkb::get_modifiers() const
 
 xkb_keysym_t Xkb::get_keysym(const xkb_keycode_t code)
 {
-    assert(state);
+    if (!state) {
+        return XKB_KEY_NoSymbol;
+    }
     const xkb_keysym_t key = xkb_state_key_get_one_sym(state, code);
     return xkb_keysym_to_lower(key);
 }
